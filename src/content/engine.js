@@ -159,7 +159,7 @@ function decisionRows(){
    const headLog=number!==group.owner?(hasHead||headTrace?`${headShared?'見出し':'同じ記事の見出し'}の通信ログは番号${group.owner}と共通です。この行のための見出しの追加通信はありません。`:''):(headTrace?.events.join('\n')||'このタブでは見出しの通信をしていません。');
    const bodyLog=bodyTrace?(number!==bodyOwner.row?`${bodyShared?'本文':'同じ記事の本文'}の通信ログは番号${bodyOwner.row}と共通です。この行のための本文の追加通信はありません。`:bodyTrace.events.join('\n')):'';
    const headSource=hasHead?(aiStats.acquired.has(key)?headShared?`番号${group.owner}の見出し結果を再利用（追加通信なし）`:'このページでAPI取得':'保存済みキャッシュ'):(bypass?'対象外':'未取得');
-   const bodySource=hasBody?(aiStats.acquired.has(articleKey)?bodyShared?`番号${bodyOwner.row}の本文結果を再利用（追加通信なし）`:'このページでAPI取得':'保存済みキャッシュ'):'本文判定なし';
+   const bodySource=hasBody&&body.bodyIndices?.includes(i)?(aiStats.acquired.has(articleKey)?bodyShared?`番号${bodyOwner.row}の本文結果を再利用（追加通信なし）`:'このページでAPI取得':'保存済みキャッシュ'):'本文判定なし';
    rows.push({...pendingDetail(key,el,score===null||(!useBody&&bodyTargets(head,n).includes(i)&&!bodyFinished(aiCache,key,n,item.url))),記事:item.content,URL:item.url,条件:condition,判定用途:!n?'対象外':isExclusionIndex(i)?'除外':'ハイライト',利用AI:score!==null?aiLabel:aiStats.usedAIs.has(key)?aiStats.usedAIs.get(key)+'（判定結果なし）':bypass?'不使用（'+bypass+'）':aiLabel+'（未判定）',見出しNoul:hasHead?head.scores[i]:null,本文Noul:hasBody&&body.bodyIndices?.includes(i)?body.scores[i]:null,
     本文判定に送信したテキスト:hasBody&&body.bodyIndices?.includes(i)?(typeof body.sentText==='string'?body.sentText:'旧キャッシュ：送信テキストの記録なし'):'本文判定なし',
     キーワード除外:keywordHidden.has(el),AI不使用:!!bypass,

@@ -679,3 +679,13 @@ it.each(['single','same-url','different-url'])('%sの複数条件は掲載の共
  if(count===2)for(const row of Array.from(rows).slice(2)){expect(field(row,'見出し取得元')).toContain('番号0の見出し結果を再利用');expect(field(row,'本文取得元')).toBe(mode==='same-url'?'番号0の本文結果を再利用（追加通信なし）':'このページでAPI取得');}
  expect(Array.from(rows).filter(row=>row.textContent!.includes('· 見出し通信中'))).toHaveLength(1);expect(doc.querySelectorAll('.shared-decision')).toHaveLength(count===2?4:0);
 });
+it.each([0,1])('本文追加判定の対象が条件%sだけなら他の条件の本文取得元はなしにする',async index=>{
+ const url='https://news.yahoo.co.jp/articles/partial-body';document.body.innerHTML='<main><ul>'+[1,2].map(()=>`<li><a href="${url}">同じ見出し</a></li>`).join('')+'</ul></main>';
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['除外'],aiInterests:['興味'],aiBodyEnabled:true});store.yne_plus_jev_local_v1={key:'test'};const report=vi.fn(),copy=vi.fn();await boot({openReport:report},{setClipboard:copy});await vi.advanceTimersByTimeAsync(1000);
+ requests[0].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:index===0?.6:.1},q1:{noul:index===1?.6:.1}}})});await vi.advanceTimersByTimeAsync(20);
+ requests[1].onload({status:200,responseText:`<div itemprop="articleBody"><p>${'本文内容'.repeat(30)}</p></div>`});await vi.advanceTimersByTimeAsync(20);expect(Object.keys(JSON.parse(requests[2].data).questions)).toEqual(['q'+index]);requests[2].onload({status:200,responseText:JSON.stringify({answers:{['q'+index]:{noul:.95}}})});await vi.advanceTimersByTimeAsync(1000);
+ Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細を表で開く')!.click();await vi.advanceTimersByTimeAsync(1);const doc=new DOMParser().parseFromString(report.mock.calls.at(-1)![0],'text/html'),rows=doc.querySelectorAll('tbody tr');
+ const field=(row:Element,label:string)=>Array.from(row.querySelectorAll('dt')).find(n=>n.textContent===label)!.nextElementSibling!.textContent;
+ for(const n of [1-index,3-index])expect(field(rows[n],'本文取得元')).toBe('本文判定なし');expect(field(rows[index],'本文取得元')).toBe('このページでAPI取得');expect(field(rows[2+index],'本文取得元')).toContain('再利用');
+ Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細をTSVでコピー')!.click();await vi.advanceTimersByTimeAsync(1);const tsv=copy.mock.calls.at(-1)![0].split('\r\n').map((line:string)=>line.split('\t')),column=tsv[0].indexOf('本文取得元');expect(tsv[2-index][column]).toBe('本文判定なし');expect(tsv[4-index][column]).toBe('本文判定なし');
+});
