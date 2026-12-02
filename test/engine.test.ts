@@ -620,7 +620,7 @@ it('保存済みの同一URL・見出しの結果を2掲載に使い、APIへ再
  document.body.innerHTML=`<main><ul><li><a href="${url}">${title}</a></li><li><a href="${url}">${title}</a></li></ul></main>`;
  Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['お笑い芸人'],aiInterests:[],aiBodyEnabled:false});store.yne_plus_jev_local_v1=local;
  const key=JSON.stringify([5,connectionIdentity(local),url,title,['お笑い芸人'],1]);store.yne_plus_jev_cache_v1={[key]:{time:Date.now(),scores:[.9962584972381592]}};const copy=vi.fn();await boot({},{setClipboard:copy});await vi.advanceTimersByTimeAsync(3000);
- expect(requests).toHaveLength(0);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(2);Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細をTSVでコピー')!.click();await vi.advanceTimersByTimeAsync(1);expect(copy.mock.calls.at(-1)![0].match(/保存済みキャッシュ/g)).toHaveLength(2);
+ expect(requests).toHaveLength(0);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(2);Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細をTSVでコピー')!.click();await vi.advanceTimersByTimeAsync(1);const lines=copy.mock.calls.at(-1)![0].split('\r\n').map((line:string)=>line.split('\t')),headers=lines[0];for(const label of ['見出し判定','見出し共有','見出し取得元','本文取得元'])expect(headers).toContain(label);expect(lines[1][headers.indexOf('見出し共有')]).toBe('見出し判定1（2掲載で共有）');expect(lines[2][headers.indexOf('見出し取得元')]).toBe('保存済みキャッシュ');expect(lines[2][headers.indexOf('本文取得元')]).toBe('本文判定なし');
 });
 
 it('同じ見出しでも別URLの本文は別々に判定し、片方の結果を流用しない',async()=>{
