@@ -3,7 +3,7 @@
 ## テキスト
 
 - `summary-ja.txt`：パッケージ概要案。反映には `src/manifest.ts` のdescription更新と新パッケージの作成が必要です。
-- `description-ja.txt`：インストールでできることを中心にした日本語の掲載説明全文。SubQ Snapを含む4接続先とデータの扱いを反映しています。
+- `description-ja.txt`：従来の構成・文章を維持した日本語の掲載説明全文。SubQ Snapの追加と必要なデータ開示を反映しています。
 - `privacy-tab-ja.txt` / `privacy-tab-en.txt`：管理画面の入力欄順の貼り付け文面とチェック項目。
 - `submission-0.2.4.md`：0.2.4の申請手順と更新する欄。
 - `release-notes-0.2.4.md`：今回の更新内容。
