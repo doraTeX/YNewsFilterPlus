@@ -15,10 +15,9 @@ Chrome同期の失敗した書き込みの再試行と、他の端末で変更�
 利用者が「判定詳細をTSVでコピー」を押したときに、判定表をTSV形式でクリップボードに書き込むために使用します。クリップボードの内容は読み取りません。
 
 [5] ホスト権限が必要な理由
-Yahoo! JAPANのnews.yahoo.co.jp／www.yahoo.co.jp／sports.yahoo.co.jp／baseball.yahoo.co.jp／soccer.yahoo.co.jp／keiba.yahoo.co.jp：見出しを読み、記事カードを非表示・ハイライトし、操作UIを表示するため。本文追加判定を有効にした場合はYahoo!ニュースの記事ページを取得します。
-api.typesafe.ai：Jevを選びAI判定を有効にした場合に、見出し・判定条件（追加判定時は本文冒頭も）を送り、判定結果を受け取ります。
-api.openai.com／api.cloudflare.com／api.subq.ai：OpenAI Decisions／Cloudflare Clef／SubQ Snapのオプション機能のホスト権限です。利用者が接続先を選びChromeの接続許可を与えた後にのみ、同じ判定データを送ります。
-認証には各接続先用の利用者自身のAPIキー等を使用します。記事URLはAIに送信しません。OpenAI／Cloudflare／SubQの通信許可はインストール時には要求しません。
+Yahoo! JAPAN の各ドメイン（news / www / sports / baseball / soccer / keiba）：記事一覧から見出しを抽出し、条件に合う記事カードを非表示・ハイライトするため、および本文追加判定を有効にした場合に記事ページを取得して本文冒頭を読むために必要です。
+api.typesafe.ai：利用者が AI の接続先として Jev を選び、有効にした場合に限り、記事の見出し（追加判定時は本文冒頭も）と判定条件を送って関連性の判定結果を受け取るために使用します。
+api.openai.com／api.cloudflare.com／api.subq.ai（オプションのホスト権限）：利用者が AI の接続先として OpenAI Decisions、Cloudflare Clef または SubQ Snap を選び、設定画面の「この接続先への通信を許可」で Chrome の確認画面から許可した場合に限り、記事の見出し（追加判定時は本文冒頭も）と判定条件を送って関連性の判定結果を受け取るために使用します。インストール時には要求しません。
 
 [6] データ使用 / Data usage — チェックボックス
 チェックする項目 / Check:

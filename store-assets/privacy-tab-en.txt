@@ -15,10 +15,9 @@ Retry failed Chrome sync writes and periodically check for settings changes from
 Write the decision table as TSV to the clipboard only when the user clicks the copy button. The extension does not read clipboard content.
 
 [5] Justification for host permissions / ホスト権限が必要な理由
-Yahoo! JAPAN hosts (news.yahoo.co.jp, www.yahoo.co.jp, sports.yahoo.co.jp, baseball.yahoo.co.jp, soccer.yahoo.co.jp, keiba.yahoo.co.jp): Read headlines, hide/highlight article cards, and show controls. Fetch Yahoo! News article pages only for enabled body refinement.
-api.typesafe.ai: Send headlines and conditions to Jev only when selected and AI is enabled. With body refinement enabled, also send up to 2,000 characters of article text.
-api.openai.com, api.cloudflare.com, api.subq.ai: Optional hosts for OpenAI Decisions, Cloudflare Clef, and SubQ Snap. Access only after the user selects the provider and grants Chrome connection permission; send the same classification inputs.
-Authenticate with the user's credentials for that provider. Article URLs are not sent to AI. OpenAI, Cloudflare, and SubQ permissions are not requested at installation.
+Yahoo! JAPAN domains (news / www / sports / baseball / soccer / keiba under yahoo.co.jp): Extract headlines to hide or highlight matching article cards, and fetch article pages for introductory text when body refinement is enabled.
+api.typesafe.ai: Send headlines and conditions to Jev and receive relevance decisions only when the user selects Jev and enables AI. Body refinement also sends introductory article text.
+api.openai.com / api.cloudflare.com / api.subq.ai (optional hosts): Send the same classification inputs to OpenAI Decisions, Cloudflare Clef, or SubQ Snap only after the user selects that provider and grants Chrome connection permission using the settings button. These permissions are not requested at installation.
 
 [6] データ使用 / Data usage — チェックボックス
 チェックする項目 / Check:
