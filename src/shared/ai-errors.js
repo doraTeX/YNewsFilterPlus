@@ -48,7 +48,7 @@ export function aiError(provider,kind,{status=0,code='',phase='判定'}={}){
  return Object.assign(Error(message),{provider,kind,status,stop,advice,focusKey,scope});
 }
 export function httpError(provider,status,responseText,phase='判定'){
- let code='';try{const data=JSON.parse(responseText);const value=data?.error?.code??data?.errors?.[0]?.code??data?.code;if(typeof value==='string'||typeof value==='number')code=String(value);}catch{}
+ let code='';try{const data=JSON.parse(responseText);const value=data?.error?.code??data?.errors?.[0]?.code??data?.code??data?.detail?.error_type;if(typeof value==='string'||typeof value==='number')code=String(value);}catch{}
  return aiError(provider,'http',{status,code,phase});
 }
 export function failureState(old,error,now=Date.now()){

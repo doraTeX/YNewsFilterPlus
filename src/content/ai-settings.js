@@ -32,7 +32,7 @@ export function connectionUI({parent,text,button,local,bridge,status,applySettin
  }
  function render(){
   const p=drafts.profiles[shown];key.value='';
-  key.setAttribute('aria-label',shown==='jev'?'Jev APIキー':shown==='clef'?'Cloudflare APIトークン':'OpenAI APIキー');
+  key.setAttribute('aria-label',shown==='jev'?'Jev APIキー':shown==='clef'?'Cloudflare APIトークン':shown==='subq'?'SubQ APIキー':'OpenAI APIキー');
   key.placeholder=p.key?'APIキー登録済み（変更時だけ入力）':shown==='clef'?'Workers AI権限を持つAPIトークン':shown==='openai'?'OpenAI APIキー':`${PROVIDERS[shown]} APIキー`;
   accountLabel.hidden=shown!=='clef';account.value=p.accountId;
   modelLabel.hidden=shown!=='clef';model.replaceChildren();

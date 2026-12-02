@@ -3,7 +3,7 @@ import {YAHOO_HOSTS} from './shared/hosts';
 const yahooMatches=YAHOO_HOSTS.map(h=>`https://${h}/*`);
 export default defineManifest({
  manifest_version:3,name:'Y!News Filter Plus',version:'0.2.3',
- description:'Yahoo!ニュースの記事を、キーワードやAIによる関連性判定でハイライト・除外します。Jev、OpenAI Decisions、Cloudflare Clef対応。Yahoo! JAPAN非公式の拡張です。',
+ description:'Yahoo!ニュースの記事を、キーワードやAIによる関連性判定でハイライト・除外します。Jev、OpenAI Decisions、Cloudflare Clef、SubQ Snap対応。Yahoo! JAPAN非公式の拡張です。',
  homepage_url:'https://github.com/doraTeX/YNewsFilterPlus',
  minimum_chrome_version:'110', // chrome.action.setBadgeTextColor が110以降
  icons:{16:'icons/icon16.png',48:'icons/icon48.png',128:'icons/icon128.png'},
@@ -12,6 +12,6 @@ export default defineManifest({
  background:{service_worker:'src/background/index.ts',type:'module'},
  content_scripts:[{matches:yahooMatches,js:['src/content/index.ts'],run_at:'document_idle'}],
  permissions:['storage','alarms','clipboardWrite'],
- optional_host_permissions:['https://api.cloudflare.com/*','https://api.openai.com/*'],
+ optional_host_permissions:['https://api.subq.ai/*','https://api.cloudflare.com/*','https://api.openai.com/*'],
  host_permissions:[...yahooMatches,'https://api.typesafe.ai/*']
 });

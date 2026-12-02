@@ -12,6 +12,12 @@ it('バックグラウンドは保存した接続先のキーだけを付ける'
  const {fetch,request}=setup({key:'jev-secret',provider:'openai',profiles:{openai:{key:'openai-secret'}}});
  await network({request});expect(fetch).toHaveBeenCalledWith('https://api.openai.com/v1/decisions',expect.objectContaining({headers:{Authorization:'Bearer openai-secret','Content-Type':'application/json'},redirect:'error',credentials:'omit'}));
 });
+it('SubQへの許可前は送らず、許可後はSubQのキーだけを付ける',async()=>{
+ const local={provider:'subq',key:'jev-secret',profiles:{subq:{key:'subq-secret'}}};
+ let context=setup(local,false);await expect(network({request:context.request})).rejects.toMatchObject({kind:'permission'});expect(context.fetch).not.toHaveBeenCalled();
+ context=setup(local);await network({request:context.request});expect(context.fetch).toHaveBeenCalledWith('https://api.subq.ai/v1/systemone',expect.objectContaining({headers:{Authorization:'Bearer subq-secret','Content-Type':'application/json'},redirect:'error',credentials:'omit'}));
+ context.fetch.mockClear();await expect(network({request:{...context.request,url:'https://api.typesafe.ai/v1/systemone'}})).rejects.toMatchObject({kind:'changed'});expect(context.fetch).not.toHaveBeenCalled();
+});
 it('別ポート、別ホスト、設定変更前の要求を送らない',async()=>{
  const {fetch,request}=setup({provider:'openai',profiles:{openai:{key:'test'}}});
  for(const url of ['http://localhost:11436/v1/systemone','http://evil.test/v1/systemone'])await expect(network({request:{...request,url}})).rejects.toThrow();
