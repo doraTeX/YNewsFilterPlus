@@ -1,0 +1,54 @@
+Chrome Web Store privacy tab — Y!News Filter Plus 0.2.4
+
+Paste only the body below each heading into its matching field. Each body is within 1,000 characters. Required and optional host permissions share ONE justification field. Data usage uses checkboxes.
+
+[1] Single purpose description / 単一用途の説明
+Hide or highlight Yahoo! News article cards using user-entered keywords or semantic conditions evaluated by the AI filtering option: Jev, OpenAI Decisions, Cloudflare Clef, or SubQ Snap.
+
+[2] Justification for storage / storage が必要な理由
+Store keywords, AI conditions, display settings, provider configuration, credentials, decision caches, and settings history in chrome.storage. Chrome sync is on by default and can be turned off. While enabled, sync keywords, conditions, and display settings between Chrome profiles signed into the same Google account. Credentials, provider configuration, and caches are excluded from sync and settings exports. Manually opened reports, including their source page URL and creation time, are temporarily stored in chrome.storage.session.
+
+[3] Justification for alarms / alarms が必要な理由
+Retry failed Chrome sync writes and periodically check for settings changes from other devices. Alarms wake the service worker to resume reconciliation, which follows the extension's sync setting.
+
+[4] Justification for clipboardWrite / clipboardWrite が必要な理由
+Write the decision table as TSV to the clipboard only when the user clicks the copy button. The extension does not read clipboard content.
+
+[5] Justification for host permissions / ホスト権限が必要な理由
+Yahoo! JAPAN hosts (news.yahoo.co.jp, www.yahoo.co.jp, sports.yahoo.co.jp, baseball.yahoo.co.jp, soccer.yahoo.co.jp, keiba.yahoo.co.jp): Read headlines, hide/highlight article cards, and show controls. Fetch Yahoo! News article pages only for enabled body refinement.
+api.typesafe.ai: Send headlines and conditions to Jev only when selected and AI is enabled. With body refinement enabled, also send up to 2,000 characters of article text.
+api.openai.com, api.cloudflare.com, api.subq.ai: Optional hosts for OpenAI Decisions, Cloudflare Clef, and SubQ Snap. Access only after the user selects the provider and grants Chrome connection permission; send the same classification inputs.
+Authenticate with the user's credentials for that provider. Article URLs are not sent to AI. OpenAI, Cloudflare, and SubQ permissions are not requested at installation.
+
+[6] データ使用 / Data usage — チェックボックス
+チェックする項目 / Check:
+[x] 認証に関する情報 / Authentication information
+    利用者が入力するAPIキー／トークン。端末内に保存し、選択した接続先の認証にのみ使用。同期・書き出し対象外。
+[x] ウェブ履歴 / Web history
+    手動で開く判定表に含まれる元ページURLと作成日時をセッション内に一時保存。一般的な閲覧履歴の収集や開発者への送信は行わない。
+[x] ウェブサイトのコンテンツ / Website content
+    記事見出しと、本文追加判定時の本文冒頭。ローカルのフィルタと、利用者が有効にしたAI判定に使用。
+
+チェックしない項目 / Leave unchecked:
+[ ] 個人を特定できる情報 / Personally identifiable information
+[ ] 健康に関する情報 / Health information
+[ ] 財務状況や支払いに関する情報 / Financial and payment information
+[ ] 個人的コミュニケーション / Personal communications
+[ ] 位置情報 / Location
+[ ] ユーザーのアクティビティ / User activity
+
+3つの宣誓はすべてチェック / Check all three certifications:
+[x] 承認された用途以外で第三者にユーザーデータを販売・転送しない。
+[x] 単一用途と関係のない目的にユーザーデータを使用・転送しない。
+[x] 信用力の判断や融資目的にユーザーデータを使用・転送しない。
+
+[7] プライバシーポリシーのURL / Privacy policy URL
+https://github.com/doraTeX/YNewsFilterPlus/blob/main/docs/PRIVACY_POLICY.md
+
+リモートコードの質問が表示された場合 / If a Remote code question is shown:
+「いいえ、リモートコードを使用していません」 / No, I am not using remote code.
+JavaScriptはパッケージに同梱し、取得した記事HTMLやAIのJSONをコードとして実行しません。
+
+作成者向け参照（貼り付け対象外）:
+https://developer.chrome.com/docs/webstore/cws-dashboard-privacy
+https://developer.chrome.com/docs/webstore/program-policies/user-data-faq

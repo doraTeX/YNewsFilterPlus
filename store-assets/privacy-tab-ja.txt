@@ -1,24 +1,54 @@
-■ 単一用途の説明
-Yahoo!ニュースの記事一覧を、利用者が指定したキーワード、または利用者が任意で選択・有効にした AI サービス（Jev、OpenAI Decisions、Cloudflare Clef、SubQ Snap）による関連性判定に基づいて、ハイライト・非表示にすること。
+Chrome Web Store プライバシー欄 — Y!News Filter Plus 0.2.4
 
-■ storage の正当な理由
-除外キーワード、AI の判定条件、表示設定、AI の接続設定（接続先・モデル・アカウントID・APIキー）、判定結果のキャッシュ、設定の復元履歴を chrome.storage に保存するために使用します。Chrome 同期が有効な場合は、設定を chrome.storage.sync で同じ Google アカウントの端末間に同期します（APIキーと接続設定は同期しません）。
+画面の各入力欄に、見出し直下の本文だけを貼り付けてください。各本文は1,000文字以内です。必須・オプションのホスト権限は同じ1つの理由欄にまとめます。
 
-■ alarms の正当な理由
-Chrome 同期の書き込みが一時的に失敗した場合の再試行と、他の端末で変更された設定の定期確認を、Service Worker が停止していても確実に行うために使用します。
+[1] 単一用途の説明
+Yahoo!ニュースの記事一覧を、利用者が指定したキーワード、またはオプション機能のAI判定（Jev、OpenAI Decisions、Cloudflare Clef、SubQ Snap）により、非表示・ハイライトにすること。
 
-■ clipboardWrite の正当な理由
-設定画面の「判定詳細を TSV でコピー」ボタンを利用者が押したときに、判定結果の表を TSV 形式でクリップボードへコピーするために使用します。
+[2] storage が必要な理由
+除外キーワード、AIの判定条件、表示設定、接続設定、APIキー／トークン、判定キャッシュ、設定履歴をchrome.storageに保存します。Chrome同期は初期ONで、設定からOFFにできます。有効な間はキーワード・判定条件・表示設定を同じGoogleアカウントのChrome間で同期します。認証情報・接続設定・キャッシュは同期・設定書き出しの対象外です。手動で開く判定表は元ページURL・作成日時を含めchrome.storage.sessionに一時保存します。
 
-■ ホスト権限の正当な理由
-Yahoo! JAPAN の各ドメイン（news / www / sports / baseball / soccer / keiba）：記事一覧から見出しを抽出し、条件に合う記事カードを非表示・ハイライトするため、および本文追加判定を有効にした場合に記事ページを取得して本文冒頭を読むために必要です。
-api.typesafe.ai：利用者が AI の接続先として Jev を選び、有効にした場合に限り、記事の見出しと判定条件を送って関連性の判定結果を受け取るために使用します。
-api.openai.com／api.cloudflare.com／api.subq.ai（オプション機能のホスト権限）：利用者が AI の接続先として OpenAI Decisions、Cloudflare Clef または SubQ Snap を選び、設定画面の「この接続先への通信を許可」で Chrome の確認画面から許可した場合に限り、記事の見出しと判定条件を送って関連性の判定結果を受け取るために使用します。インストール時には要求しません。
+[3] alarms が必要な理由
+Chrome同期の失敗した書き込みの再試行と、他の端末で変更された設定の定期確認に使用します。アラームでService Workerを起動して同期処理を再開し、同期設定に従って処理します。
 
-■ リモートコード
-「いいえ、リモートコードを使用していません」
-すべての JavaScript は拡張機能パッケージに同梱しています。外部から取得するのは記事ページの HTML と各 AI サービスの JSON 応答（データ）のみで、コードとして実行することはありません。
+[4] clipboardWrite が必要な理由
+利用者が「判定詳細をTSVでコピー」を押したときに、判定表をTSV形式でクリップボードに書き込むために使用します。クリップボードの内容は読み取りません。
 
-■ データ使用状況
-チェック：ウェブサイトのコンテンツ、認証情報（変更なし）
-3つの宣誓：すべてチェック
+[5] ホスト権限が必要な理由
+Yahoo! JAPANのnews.yahoo.co.jp／www.yahoo.co.jp／sports.yahoo.co.jp／baseball.yahoo.co.jp／soccer.yahoo.co.jp／keiba.yahoo.co.jp：見出しを読み、記事カードを非表示・ハイライトし、操作UIを表示するため。本文追加判定を有効にした場合はYahoo!ニュースの記事ページを取得します。
+api.typesafe.ai：Jevを選びAI判定を有効にした場合に、見出し・判定条件（追加判定時は本文冒頭も）を送り、判定結果を受け取ります。
+api.openai.com／api.cloudflare.com／api.subq.ai：OpenAI Decisions／Cloudflare Clef／SubQ Snapのオプション機能のホスト権限です。利用者が接続先を選びChromeの接続許可を与えた後にのみ、同じ判定データを送ります。
+認証には各接続先用の利用者自身のAPIキー等を使用します。記事URLはAIに送信しません。OpenAI／Cloudflare／SubQの通信許可はインストール時には要求しません。
+
+[6] データ使用 / Data usage — チェックボックス
+チェックする項目 / Check:
+[x] 認証に関する情報 / Authentication information
+    利用者が入力するAPIキー／トークン。端末内に保存し、選択した接続先の認証にのみ使用。同期・書き出し対象外。
+[x] ウェブ履歴 / Web history
+    手動で開く判定表に含まれる元ページURLと作成日時をセッション内に一時保存。一般的な閲覧履歴の収集や開発者への送信は行わない。
+[x] ウェブサイトのコンテンツ / Website content
+    記事見出しと、本文追加判定時の本文冒頭。ローカルのフィルタと、利用者が有効にしたAI判定に使用。
+
+チェックしない項目 / Leave unchecked:
+[ ] 個人を特定できる情報 / Personally identifiable information
+[ ] 健康に関する情報 / Health information
+[ ] 財務状況や支払いに関する情報 / Financial and payment information
+[ ] 個人的コミュニケーション / Personal communications
+[ ] 位置情報 / Location
+[ ] ユーザーのアクティビティ / User activity
+
+3つの宣誓はすべてチェック / Check all three certifications:
+[x] 承認された用途以外で第三者にユーザーデータを販売・転送しない。
+[x] 単一用途と関係のない目的にユーザーデータを使用・転送しない。
+[x] 信用力の判断や融資目的にユーザーデータを使用・転送しない。
+
+[7] プライバシーポリシーのURL / Privacy policy URL
+https://github.com/doraTeX/YNewsFilterPlus/blob/main/docs/PRIVACY_POLICY.md
+
+リモートコードの質問が表示された場合 / If a Remote code question is shown:
+「いいえ、リモートコードを使用していません」 / No, I am not using remote code.
+JavaScriptはパッケージに同梱し、取得した記事HTMLやAIのJSONをコードとして実行しません。
+
+作成者向け参照（貼り付け対象外）:
+https://developer.chrome.com/docs/webstore/cws-dashboard-privacy
+https://developer.chrome.com/docs/webstore/program-policies/user-data-faq
