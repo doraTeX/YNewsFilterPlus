@@ -1,4 +1,4 @@
-Chrome Web Store privacy tab — Y!News Filter Plus 0.2.4
+Chrome Web Store privacy tab — Y!News Filter Plus 0.2.5
 
 Paste only the body below each heading into its matching field. Each body is within 1,000 characters. Required and optional host permissions share ONE justification field. Data usage uses checkboxes.
 
@@ -16,8 +16,7 @@ Write the decision table as TSV to the clipboard only when the user clicks the c
 
 [5] Justification for host permissions / ホスト権限が必要な理由
 Yahoo! JAPAN domains (news / www / sports / baseball / soccer / keiba under yahoo.co.jp): Extract headlines to hide or highlight matching article cards, and fetch article pages for introductory text when body refinement is enabled.
-api.typesafe.ai: Send headlines and conditions to Jev and receive relevance decisions only when the user selects Jev and enables AI. Body refinement also sends introductory article text.
-api.openai.com / api.cloudflare.com / api.subq.ai (optional hosts): Send the same classification inputs to OpenAI Decisions, Cloudflare Clef, or SubQ Snap only after the user selects that provider and grants Chrome connection permission using the settings button. These permissions are not requested at installation.
+api.typesafe.ai / api.openai.com / api.cloudflare.com / api.subq.ai (optional hosts): Send headlines and conditions to Jev, OpenAI Decisions, Cloudflare Clef, or SubQ Snap only after the user selects that provider and grants Chrome connection permission using the settings button. Body refinement also sends introductory article text. These permissions are not requested at installation.
 
 [6] データ使用 / Data usage — チェックボックス
 チェックする項目 / Check:
