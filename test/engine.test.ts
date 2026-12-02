@@ -588,3 +588,79 @@ it('競合の各候補をローカル・クラウドのタグで示し、元の�
  expect(Array.from(root.querySelectorAll('.sync-origin')).map(tag=>tag.textContent)).toEqual(['クラウド','ローカル']);
  const cards=Array.from(root.querySelectorAll('.sync-conflict-card'));expect(cards).toHaveLength(2);expect(cards[0].querySelector('code')!.textContent).toContain('クラウドの語');expect(cards[1].querySelector('code')!.textContent).toContain('ローカルの語');expect(cards[1].querySelector<HTMLPreElement>('pre')!.tabIndex).toBe(0);expect(cards.map(card=>card.querySelector('button')!.textContent)).toEqual(['設定1を採用','設定2を採用']);cards[1].querySelector<HTMLButtonElement>('button')!.click();await vi.advanceTimersByTimeAsync(1);expect(resolve).toHaveBeenCalledWith(docs[1]);
 });
+
+it('SubQへの切り替えでキーを分離し、通信許可を明示的に要求する',async()=>{
+ store.yne_plus_settings_v2.aiEnabled=true;store.yne_plus_jev_local_v1={key:'jev-only'};const requestAIOrigin=vi.fn(async()=>true);await boot({requestAIOrigin});
+ const provider=root.querySelector<HTMLSelectElement>('[aria-label="利用するAI"]')!;provider.value='subq';provider.dispatchEvent(new Event('change',{bubbles:true}));await vi.advanceTimersByTimeAsync(10);
+ const key=root.querySelector<HTMLInputElement>('[aria-label="SubQ APIキー"]')!;expect(key.placeholder).not.toContain('登録済み');key.value='subq-only';key.dispatchEvent(new Event('change',{bubbles:true}));await vi.advanceTimersByTimeAsync(600);
+ expect(store.yne_plus_jev_local_v1.profiles.subq).toMatchObject({key:'subq-only',model:'subq-snap-1.2'});expect(store.yne_plus_jev_local_v1.profiles.jev.key).toBe('jev-only');
+ requests.at(-1).onload({status:200,responseText:JSON.stringify({answers:{q0:{type:'noul',noul:.9}},usage:{input_tokens:10,output_tokens:0}})});await vi.advanceTimersByTimeAsync(10);
+ const permission=Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='この接続先への通信を許可')!;expect(permission.hidden).toBe(false);permission.click();await vi.advanceTimersByTimeAsync(10);expect(requestAIOrigin).toHaveBeenCalledWith('subq');
+ provider.value='jev';provider.dispatchEvent(new Event('change',{bubbles:true}));await vi.advanceTimersByTimeAsync(10);expect(store.yne_plus_jev_local_v1.profiles.subq.key).toBe('subq-only');expect(root.querySelector<HTMLInputElement>('[aria-label="Jev APIキー"]')!.placeholder).toContain('登録済み');
+});
+it('SubQの判定を除外とハイライトに使い、判定表へ実際のAIを記録する',async()=>{
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['文化'],aiInterests:['科学']});store.yne_plus_jev_local_v1={provider:'subq',profiles:{subq:{key:'subq-only'}}};const report=vi.fn();await boot({openReport:report});await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(2);
+ for(const request of requests){expect(request.url).toBe('https://api.subq.ai/v1/systemone');const body=JSON.parse(request.data);expect(body.model).toBe('subq-snap-1.2');const culture=body.state.news_text.includes('文化');request.onload({status:200,responseText:JSON.stringify({answers:{q0:{type:'noul',noul:culture?.95:.05},q1:{type:'noul',noul:culture?.05:.95}},usage:{input_tokens:40,output_tokens:0}})});}
+ await vi.advanceTimersByTimeAsync(500);expect(document.querySelector('[data-yne-plus-hidden]')!.textContent).toContain('文化');expect(document.querySelector('[data-yne-plus-highlight]')!.textContent).toContain('科学');
+ Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細を表で開く')!.click();await vi.advanceTimersByTimeAsync(1);expect(report.mock.calls.at(-1)![0]).toContain('SubQ Snap / subq-snap-1.2');
+});
+
+it.each([true,false])('同じ見出しの2掲載（URL同一=%s）の通信回数と判定表の行数を区別する',async sameURL=>{
+ const title='浜田雅功が熱唱Live 息子ハマ登場',url='https://news.yahoo.co.jp/articles/duplicate-one';
+ document.body.innerHTML=`<main><ul><li><a href="${url}">${title}</a></li><li><a href="${sameURL?url:'https://news.yahoo.co.jp/articles/duplicate-two'}">${title}</a></li></ul></main>`;
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['お笑い芸人'],aiInterests:[],aiBodyEnabled:false});store.yne_plus_jev_local_v1={provider:'subq',profiles:{subq:{key:'subq-only'}}};const report=vi.fn();await boot({openReport:report});await vi.advanceTimersByTimeAsync(1000);
+ expect(requests).toHaveLength(1);for(const request of requests)request.onload({status:200,responseText:JSON.stringify({answers:{q0:{type:'noul',noul:.9962584972381592}},usage:{input_tokens:40,output_tokens:0}})});
+ await vi.advanceTimersByTimeAsync(3000);expect(requests).toHaveLength(1);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(2);
+ Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細を表で開く')!.click();await vi.advanceTimersByTimeAsync(1);const html=new DOMParser().parseFromString(report.mock.calls.at(-1)![0],'text/html');expect(html.querySelectorAll('tbody tr')).toHaveLength(2);
+ expect(Object.keys(store.yne_plus_jev_cache_v1)).toHaveLength(1);
+ const rows=html.querySelectorAll('tbody tr');expect(rows[0].querySelector('.shared-decision')!.textContent).toBe('見出し判定1（2掲載で共有）');expect(rows[1].querySelector('.shared-decision')!.textContent).toBe('見出し判定1（2掲載で共有）');expect(rows[1].textContent).toContain('番号0の見出し結果を再利用（追加通信なし）');expect(rows[1].textContent).not.toContain('見出し通信中');
+});
+it('保存済みの同一URL・見出しの結果を2掲載に使い、APIへ再送しない',async()=>{
+ const title='浜田雅功が熱唱Live 息子ハマ登場',url='https://news.yahoo.co.jp/articles/duplicate-one',local={provider:'subq',profiles:{subq:{key:'subq-only'}}};
+ document.body.innerHTML=`<main><ul><li><a href="${url}">${title}</a></li><li><a href="${url}">${title}</a></li></ul></main>`;
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['お笑い芸人'],aiInterests:[],aiBodyEnabled:false});store.yne_plus_jev_local_v1=local;
+ const key=JSON.stringify([5,connectionIdentity(local),url,title,['お笑い芸人'],1]);store.yne_plus_jev_cache_v1={[key]:{time:Date.now(),scores:[.9962584972381592]}};const copy=vi.fn();await boot({},{setClipboard:copy});await vi.advanceTimersByTimeAsync(3000);
+ expect(requests).toHaveLength(0);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(2);Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細をTSVでコピー')!.click();await vi.advanceTimersByTimeAsync(1);expect(copy.mock.calls.at(-1)![0].match(/保存済みキャッシュ/g)).toHaveLength(2);
+});
+
+it('同じ見出しでも別URLの本文は別々に判定し、片方の結果を流用しない',async()=>{
+ const title='同じ見出し',urls=['https://news.yahoo.co.jp/articles/body-one','https://news.yahoo.co.jp/articles/body-two'];
+ document.body.innerHTML='<main><ul>'+urls.map(url=>`<li><a href="${url}">${title}</a></li>`).join('')+'</ul></main>';
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['対象'],aiInterests:[],aiBodyEnabled:true});store.yne_plus_jev_local_v1={provider:'subq',profiles:{subq:{key:'subq-only'}}};const report=vi.fn();await boot({openReport:report});await vi.advanceTimersByTimeAsync(1000);
+ expect(requests).toHaveLength(1);requests[0].onload({status:200,responseText:JSON.stringify({answers:{q0:{type:'noul',noul:.6}}})});await vi.advanceTimersByTimeAsync(20);
+ const gets=requests.filter(r=>r.method==='GET');expect(gets.map(r=>r.url).sort()).toEqual([...urls].sort());
+ for(const get of gets)get.onload({status:200,responseText:`<div itemprop="articleBody"><p>${get.url.endsWith('one')?'対象の本文':'別内容の本文'}${'本文の説明'.repeat(30)}</p></div>`});await vi.advanceTimersByTimeAsync(20);
+ const bodies=requests.filter(r=>r.method==='POST').slice(1);expect(bodies).toHaveLength(2);
+ for(const request of bodies){const text=JSON.parse(request.data).state.news_text;request.onload({status:200,responseText:JSON.stringify({answers:{q0:{type:'noul',noul:text.includes('対象の本文')?.95:.1}}})});}await vi.advanceTimersByTimeAsync(1500);
+ expect(requests.filter(r=>r.method==='POST')).toHaveLength(3);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(1);expect(document.querySelector('[data-yne-plus-hidden] a')!.getAttribute('href')).toBe(urls[0]);
+ Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細を表で開く')!.click();await vi.advanceTimersByTimeAsync(1);const table=new DOMParser().parseFromString(report.mock.calls.at(-1)![0],'text/html'),rows=table.querySelectorAll('tbody tr');expect(rows[0].textContent).toContain('0.95');expect(rows[1].textContent).toContain('0.1');expect(rows[1].textContent).toContain('別内容の本文');expect(rows[1].textContent).not.toContain('対象の本文');expect(rows[1].textContent).not.toContain('見出し通信中');expect(rows[1].textContent).toContain('本文通信中');
+});
+it('見出し問い合わせ上限1回でも、異なるURLの同一見出しへ結果を共有する',async()=>{
+ document.body.innerHTML='<main><ul>'+['one','two'].map(id=>`<li><a href="https://news.yahoo.co.jp/articles/${id}">同じ見出し</a></li>`).join('')+'</ul></main>';
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['対象'],aiRequestLimit:1});store.yne_plus_jev_local_v1={key:'test'};await boot();await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(1);requests[0].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.95}}})});await vi.advanceTimersByTimeAsync(1500);expect(requests).toHaveLength(1);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(2);
+});
+it('共有した見出し通信の失敗を複数回の連続失敗として数えない',async()=>{
+ document.body.innerHTML='<main><ul>'+['one','two'].map(id=>`<li><a href="https://news.yahoo.co.jp/articles/${id}">同じ見出し</a></li>`).join('')+'</ul></main>';
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['対象']});store.yne_plus_jev_local_v1={key:'test'};await boot();await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(1);requests[0].onload({status:503,responseText:'{}'});await vi.advanceTimersByTimeAsync(20);expect(store.yne_plus_jev_local_v1.failures).toBe(1);
+});
+
+it('旧キャッシュの見出し結果を別URLにも引き継ぎ、本文結果だけは元URLに限定する',async()=>{
+ const title='同じ見出し',urls=['https://news.yahoo.co.jp/articles/old-one','https://news.yahoo.co.jp/articles/new-two'],local={key:'test'};
+ document.body.innerHTML='<main><ul>'+urls.map(url=>`<li><a href="${url}">${title}</a></li>`).join('')+'</ul></main>';
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['対象'],aiInterests:[],aiBodyEnabled:true});store.yne_plus_jev_local_v1=local;
+ const key=JSON.stringify([5,connectionIdentity(local),urls[0],title,['対象'],1]);store.yne_plus_jev_cache_v1={[key]:{time:Date.now(),scores:[.6]},[key+'|article-intro-v2-2000']:{time:Date.now(),scores:[.95],bodyIndices:[0],sentText:'元URLの本文'}};
+ await boot();await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(1);expect(requests[0]).toMatchObject({method:'GET',url:urls[1]});expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(1);
+ requests[0].onload({status:200,responseText:`<div itemprop="articleBody"><p>新URLの本文${'内容の説明'.repeat(30)}</p></div>`});await vi.advanceTimersByTimeAsync(20);expect(requests).toHaveLength(2);requests[1].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.1}}})});await vi.advanceTimersByTimeAsync(500);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(1);expect(requests.filter(r=>r.method==='POST')).toHaveLength(1);
+});
+it('同じURLの重複掲載では本文取得と本文判定も共有する',async()=>{
+ const url='https://news.yahoo.co.jp/articles/same-body';document.body.innerHTML='<main><ul>'+[1,2].map(()=>`<li><a href="${url}">同じ見出し</a></li>`).join('')+'</ul></main>';
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['対象'],aiBodyEnabled:true});store.yne_plus_jev_local_v1={key:'test'};const report=vi.fn();await boot({openReport:report});await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(1);
+ requests[0].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.6}}})});await vi.advanceTimersByTimeAsync(20);expect(requests).toHaveLength(2);expect(requests[1].method).toBe('GET');requests[1].onload({status:200,responseText:`<div itemprop="articleBody"><p>${'本文内容'.repeat(30)}</p></div>`});await vi.advanceTimersByTimeAsync(20);expect(requests).toHaveLength(3);requests[2].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.95}}})});await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(3);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(2);
+ Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細を表で開く')!.click();await vi.advanceTimersByTimeAsync(1);const table=new DOMParser().parseFromString(report.mock.calls.at(-1)![0],'text/html');expect(table.querySelectorAll('tbody tr')[1].textContent).toContain('番号0の本文結果を再利用（追加通信なし）');expect(table.querySelectorAll('tbody tr')[1].textContent).not.toContain('本文通信中');
+});
+it('別URLの本文判定が失敗しても、同じ見出しのほかの本文判定を止めない',async()=>{
+ document.body.innerHTML='<main><ul>'+['one','two'].map(id=>`<li><a href="https://news.yahoo.co.jp/articles/${id}">同じ見出し</a></li>`).join('')+'</ul></main>';
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['対象'],aiBodyEnabled:true});store.yne_plus_jev_local_v1={key:'test'};await boot();await vi.advanceTimersByTimeAsync(1000);requests[0].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.6}}})});await vi.advanceTimersByTimeAsync(20);
+ for(const get of requests.filter(r=>r.method==='GET'))get.onload({status:200,responseText:`<div itemprop="articleBody"><p>${'本文内容'.repeat(30)}</p></div>`});await vi.advanceTimersByTimeAsync(20);
+ const bodies=requests.filter(r=>r.method==='POST').slice(1);expect(bodies).toHaveLength(2);bodies[0].onload({status:413,responseText:'{}'});bodies[1].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.95}}})});await vi.advanceTimersByTimeAsync(1500);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(1);expect(requests.filter(r=>r.method==='POST')).toHaveLength(3);expect(store.yne_plus_jev_local_v1.stopped).not.toBe(true);
+});

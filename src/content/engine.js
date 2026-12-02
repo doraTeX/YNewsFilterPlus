@@ -48,6 +48,7 @@ function freshAIStats(){return {success:0,failed:0,refused:0,usedAIs:new Map(),i
 let aiStats=freshAIStats();
 // 記事単位の失敗はこのタブ・設定世代内だけ保留し、ほかの記事を処理し続ける。
 const skippedArticles=new Map();
+const headlineInFlight=new Map(),handledRequestErrors=new WeakSet();
 // URL単位で保持し、キャッシュキーやDOMが変わっても表示の経過を追えるようにする。
 const displayTraces=new Map(),displayStates=new WeakMap();
 function traceDisplay(item,message){
@@ -66,9 +67,9 @@ function displayReason(el){
  if(!connectionReady(aiLocal))return '接続先が未設定';
  const item=aiIdentity(el),n=allAIConditions().length;
  if(!item||!n)return '記事識別情報またはAI条件なし';
- const key=aiKey(item,allAIConditions()),entry=finalDecision(aiCache,key,n);
+ const key=aiKey(item,allAIConditions()),entry=finalDecision(aiCache,key,n,item.url);
  if(!validDecision(entry,n))return '現在の記事識別情報に対応する有効な判定なし';
- return `判定値=${JSON.stringify(entry.scores)}／しきい値=${config.aiThreshold}／本文採用の条件番号=${JSON.stringify(Array.from({length:n},(_,i)=>i).filter(i=>bodyApplied(aiCache,key,n,i)))}`;
+ return `判定値=${JSON.stringify(entry.scores)}／しきい値=${config.aiThreshold}／本文採用の条件番号=${JSON.stringify(Array.from({length:n},(_,i)=>i).filter(i=>bodyApplied(aiCache,key,n,i,item.url)))}`;
 }
 function renderAIStats(){if(!aiStatsElement?.isConnected)return;
  const tokenText=aiStats.unknown?`確認できた入力 ${aiStats.input.toLocaleString()}／出力 ${aiStats.output.toLocaleString()}（使用量未取得 ${aiStats.unknown} 応答）`:`入力 ${aiStats.input.toLocaleString()}／出力 ${aiStats.output.toLocaleString()}`;
@@ -81,8 +82,8 @@ function renderAIStats(){if(!aiStatsElement?.isConnected)return;
   ['AIでの除外数',`${aiStats.jevHidden} 件`],
   ['キャッシュ利用可能',`${aiStats.cached} 件`],
   ['未判定',`${aiStats.pending} 件`],
-  ['保存済みキャッシュを再利用',`${aiStats.prior} カード（重複を除く ${aiStats.uniquePrior} 記事）`],
-  ['このページでAPI取得した結果',`${aiStats.fresh} カード（重複を除く ${aiStats.uniqueFresh} 記事）`],
+  ['保存済みキャッシュを再利用',`${aiStats.prior} カード（重複を除く ${aiStats.uniquePrior} 判定結果）`],
+  ['このページでAPI取得した結果',`${aiStats.fresh} カード（重複を除く ${aiStats.uniqueFresh} 判定結果）`],
   ['最後のエラー',aiStats.lastError||'エラーなし']
  ];
  const tbody=document.createElement('tbody');
@@ -98,10 +99,10 @@ function aiIdleReason(){return !config.enabled?'記事の除外がOFFです。':
 function inspectAITargets(){
  const els=candidates();aiStats.target=els.length;aiStats.keyword=0;aiStats.jevHidden=0;aiStats.jevHighlighted=0;aiStats.cached=0;aiStats.pending=0;aiStats.prior=0;aiStats.fresh=0;const prior=new Set(),fresh=new Set();
  for(const el of els){if(keywordHidden.has(el)){aiStats.keyword++;continue;}if(el.hasAttribute(MARK))aiStats.jevHidden++;if(el.hasAttribute(HIGHLIGHT))aiStats.jevHighlighted++;const item=aiIdentity(el);if(!item)continue;const key=aiKey(item,allAIConditions());
- if(validDecision(aiCache[key],allAIConditions().length)&&(!wantsBody(aiCache[key],allAIConditions().length)||bodyFinished(aiCache,key,allAIConditions().length))){aiStats.cached++;
- const bodyUsed=bodyTargets(aiCache[key],allAIConditions().length).some(i=>bodyApplied(aiCache,key,allAIConditions().length,i));
- const usedKey=bodyUsed?bodyCacheKey(key):key;
- if(aiStats.acquired.has(usedKey)){aiStats.fresh++;fresh.add(key);}else{aiStats.prior++;prior.add(key);}
+ if(validDecision(aiCache[key],allAIConditions().length)&&(!wantsBody(aiCache[key],allAIConditions().length)||bodyFinished(aiCache,key,allAIConditions().length,item.url))){aiStats.cached++;
+ const bodyUsed=bodyTargets(aiCache[key],allAIConditions().length).some(i=>bodyApplied(aiCache,key,allAIConditions().length,i,item.url));
+ const usedKey=bodyUsed?bodyCacheKey(key,item.url):key;
+ if(aiStats.acquired.has(usedKey)){aiStats.fresh++;fresh.add(usedKey);}else{aiStats.prior++;prior.add(usedKey);}
  }else if(!aiBypass())aiStats.pending++;}
  aiStats.uniquePrior=prior.size;aiStats.uniqueFresh=fresh.size;
  renderAIStats();
@@ -113,10 +114,10 @@ function traceAI(key,state,message){
  if(aiStats.traces.size>2000)aiStats.traces.delete(aiStats.traces.keys().next().value);
 }
 function pendingDetail(key,el,pending){
- const trace=aiStats.traces.get(key),bypass=aiBypass();let reason='';
+ const item=aiIdentity(el),articleKey=bodyCacheKey(key,item?.url),trace=aiStats.traces.get(articleKey)||aiStats.traces.get(key),bypass=aiBypass();let reason='';
  if(keywordHidden.has(el))reason='通常キーワードで除外済みのため、AIには問い合わせません。';
  else if(bypass)reason=aiBypassMessage();
- else if(skippedArticles.get(key)===aiEpoch)reason=trace?.state==='回答なし'?'回答なし。この記事の処理をスキップしました。':'この記事の処理をスキップしました。'+(trace?.message||'');
+ else if(skippedArticles.get(key)===aiEpoch||skippedArticles.get(articleKey)===aiEpoch)reason=trace?.state==='回答なし'?'回答なし。この記事の処理をスキップしました。':'この記事の処理をスキップしました。'+(trace?.message||'');
  else if(pending){
   if(trace?.epoch===aiEpoch&&trace.state==='エラー')reason='この記事の処理でエラー：'+trace.message;
   else if(trace?.epoch===aiEpoch&&['見出し通信中','本文取得中','本文通信中'].includes(trace.state)&&aiRunning)reason=trace.state+'：応答を待っています。';
@@ -131,8 +132,12 @@ function pendingDetail(key,el,pending){
  return {処理エラー:!!(!bypass&&!keywordHidden.has(el)&&pending&&((trace?.epoch===aiEpoch&&trace.state==='エラー')||aiStats.systemError)),判定状況の詳細:reason||'判定済み',最終処理時刻:trace?.time||'このタブでの処理記録なし',処理ログ:trace?.events.join('\n')||'このタブではまだ通信していません。'};
 }
 function decisionRows(){
- const rows=[],bypass=aiBypass();
- for(const el of candidates()){
+ const rows=[],bypass=aiBypass(),groups=new Map(),bodyOwners=new Map();
+ const elements=candidates();
+ for(const el of elements){if(keywordHidden.has(el))continue;const item=aiIdentity(el);if(!item)continue;const key=aiKey(item,allAIConditions());
+  if(!groups.has(key))groups.set(key,{number:groups.size+1,count:0,owner:null});groups.get(key).count++;
+ }
+ for(const el of elements){
   const item=aiIdentity(el);if(!item)continue;
   if(keywordHidden.has(el)){
    rows.push({記事:item.content,URL:item.url,条件:keywordMatches.get(el)||'',判定用途:'通常キーワード',利用AI:'不使用（通常キーワード）',見出しNoul:null,本文Noul:null,
@@ -141,17 +146,26 @@ function decisionRows(){
     処理エラー:false,判定状況の詳細:'通常キーワードで除外済みのため、AIには問い合わせません。',最終処理時刻:'対象外',処理ログ:'通常キーワード「'+(keywordMatches.get(el)||'')+'」に一致して除外。AI判定は省略。'});
    continue;
   }
-  const key=aiKey(item,allAIConditions()),n=allAIConditions().length,head=aiCache[key],body=aiCache[bodyCacheKey(key)],entry=finalDecision(aiCache,key,n);
-  const hasHead=n>0&&validDecision(head,n),hasBody=n>0&&validDecision(body,n);
+  const key=aiKey(item,allAIConditions()),n=allAIConditions().length,head=aiCache[key],body=aiCache[bodyCacheKey(key,item.url)],entry=finalDecision(aiCache,key,n,item.url);
+  const hasHead=n>0&&validDecision(head,n),hasBody=n>0&&validDecision(body,n),group=groups.get(key),articleKey=bodyCacheKey(key,item.url);
   // キャッシュキーに接続先とモデルを含むため、取得済みの値もこのAIによる判定に限られる。
   const aiLabel=PROVIDERS[providerOf(aiLocal)]+' / '+(profileOf(aiLocal).model||'モデル未設定');
   for(let i=0;i<Math.max(n,1);i++){
-   const useBody=bodyApplied(aiCache,key,n,i),usedKey=useBody?bodyCacheKey(key):key;
+   const useBody=bodyApplied(aiCache,key,n,i,item.url);
    const condition=allAIConditions()[i]||'',score=n&&validDecision(entry,n)?entry.scores[i]:null;
-   rows.push({...pendingDetail(key,el,score===null||(!useBody&&bodyTargets(head,n).includes(i)&&!bodyFinished(aiCache,key,n))),記事:item.content,URL:item.url,条件:condition,判定用途:!n?'対象外':isExclusionIndex(i)?'除外':'ハイライト',利用AI:score!==null?aiLabel:aiStats.usedAIs.has(key)?aiStats.usedAIs.get(key)+'（判定結果なし）':bypass?'不使用（'+bypass+'）':aiLabel+'（未判定）',見出しNoul:hasHead?head.scores[i]:null,本文Noul:hasBody&&body.bodyIndices?.includes(i)?body.scores[i]:null,
+   const number=rows.length;if(group.owner===null)group.owner=number;
+   if(!bodyOwners.has(articleKey))bodyOwners.set(articleKey,number);
+   const headShared=number!==group.owner,bodyShared=number!==bodyOwners.get(articleKey),headTrace=aiStats.traces.get(key),bodyTrace=aiStats.traces.get(articleKey);
+   const headLog=headShared?(hasHead||headTrace?`見出しの通信ログは番号${group.owner}と共通です。この行のための見出しの追加通信はありません。`:''):(headTrace?.events.join('\n')||'このタブでは見出しの通信をしていません。');
+   const bodyLog=bodyTrace?(bodyShared?`本文の通信ログは番号${bodyOwners.get(articleKey)}と共通です。この行のための本文の追加通信はありません。`:bodyTrace.events.join('\n')):'';
+   const headSource=hasHead?(aiStats.acquired.has(key)?headShared?`番号${group.owner}の見出し結果を再利用（追加通信なし）`:'このページでAPI取得':'保存済みキャッシュ'):(bypass?'対象外':'未取得');
+   const bodySource=hasBody?(aiStats.acquired.has(articleKey)?bodyShared?`番号${bodyOwners.get(articleKey)}の本文結果を再利用（追加通信なし）`:'このページでAPI取得':'保存済みキャッシュ'):'本文判定なし';
+   rows.push({...pendingDetail(key,el,score===null||(!useBody&&bodyTargets(head,n).includes(i)&&!bodyFinished(aiCache,key,n,item.url))),記事:item.content,URL:item.url,条件:condition,判定用途:!n?'対象外':isExclusionIndex(i)?'除外':'ハイライト',利用AI:score!==null?aiLabel:aiStats.usedAIs.has(key)?aiStats.usedAIs.get(key)+'（判定結果なし）':bypass?'不使用（'+bypass+'）':aiLabel+'（未判定）',見出しNoul:hasHead?head.scores[i]:null,本文Noul:hasBody&&body.bodyIndices?.includes(i)?body.scores[i]:null,
     本文判定に送信したテキスト:hasBody&&body.bodyIndices?.includes(i)?(typeof body.sentText==='string'?body.sentText:'旧キャッシュ：送信テキストの記録なし'):'本文判定なし',
     キーワード除外:keywordHidden.has(el),AI不使用:!!bypass,
-    採用:keywordHidden.has(el)?'キーワード除外（AIは不使用）':useBody?'本文':hasHead?'見出し':bypass?'対象外':'未判定',取得元:score===null?(bypass?'対象外':'未取得'):aiStats.acquired.has(usedKey)?'このページでAPI取得':'保存済みキャッシュ',
+    見出し判定:`見出し判定${group.number}`,見出し共有:group.count>1&&(hasHead||headTrace)?`見出し判定${group.number}（${group.count}掲載で共有）`:'',見出し取得元:headSource,本文取得元:bodySource,
+    処理ログ:[headLog,bodyLog].filter(Boolean).join('\n\n'),
+    採用:keywordHidden.has(el)?'キーワード除外（AIは不使用）':useBody?'本文':hasHead?'見出し':bypass?'対象外':'未判定',取得元:score===null?(bypass?'対象外':'未取得'):useBody?bodySource:headSource,
     しきい値:bypass&&!hasHead?null:config.aiThreshold,追加判定下限:bodyOptions().low,追加判定上限:bodyOptions().high,
     条件判定:bypass?'対象外':score===null?'未判定':isExclusionIndex(i)?(score>=config.aiThreshold?'除外対象':'非除外'):(score>=config.aiThreshold?'ハイライト対象':'非ハイライト'),一時解除:temporarilyShownWords.has('AI: '+condition),
     記事表示:el.hasAttribute(MARK)?'非表示':el.hasAttribute(HIGHLIGHT)?'ハイライト':'表示',本文取得失敗:!!body?.unavailable,
@@ -166,7 +180,7 @@ function decisionReportHTML(rows){
  const content=rows.map((r,i)=>{
   let url;try{const parsed=new URL(r.URL);if(parsed.protocol==='https:'&&parsed.hostname==='news.yahoo.co.jp')url=parsed.href;}catch{}
   const article=url?`<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(r.記事)}</a>`:escape(r.記事);
-  const details=`<details><summary>本文・判定の詳細</summary><dl>${['処理エラー','判定状況の詳細','最終処理時刻','取得元','追加判定下限','追加判定上限','キーワード除外','一時解除','本文取得失敗','AI有効'].map(k=>`<dt>${escape(k)}</dt><dd>${escape(typeof r[k]==='boolean'?(r[k]?'はい':'いいえ'):r[k])}</dd>`).join('')}</dl><h3>処理ログ（このタブ・直近20件）</h3><pre>${escape(r.処理ログ)}</pre><h3>表示変更ログ（このタブ・記事URLごと・直近40件）</h3><pre>${escape(r.表示変更ログ)}</pre><h3>本文判定に送信したテキスト</h3><pre>${escape(r.本文判定に送信したテキスト)}</pre></details>`;
+  const details=`<details><summary>本文・判定の詳細</summary><dl>${['処理エラー','判定状況の詳細','最終処理時刻','取得元','見出し判定','見出し取得元','本文取得元','追加判定下限','追加判定上限','キーワード除外','一時解除','本文取得失敗','AI有効'].map(k=>`<dt>${escape(k)}</dt><dd>${escape(typeof r[k]==='boolean'?(r[k]?'はい':'いいえ'):r[k])}</dd>`).join('')}</dl><h3>処理ログ（このタブ・直近20件）</h3><pre>${escape(r.処理ログ)}</pre><h3>表示変更ログ（このタブ・記事URLごと・直近40件）</h3><pre>${escape(r.表示変更ログ)}</pre><h3>本文判定に送信したテキスト</h3><pre>${escape(r.本文判定に送信したテキスト)}</pre></details>`;
   const keywordExcluded=r.キーワード除外&&r.条件判定==='キーワード除外';
   const errorRow=!r.キーワード除外&&(r.処理エラー||r.本文取得失敗);
   const pendingRow=!r.キーワード除外&&r.条件判定==='未判定';
@@ -176,13 +190,13 @@ function decisionReportHTML(rows){
   const highlightNegative=r.判定用途==='ハイライト'&&r.採用==='本文'&&r.条件判定==='非ハイライト';
   const scoreCell=(value,stage)=>decisive&&r.採用===stage?`<td><strong class="decisive-score" title="除外判定に採用した値">${escape(value)}</strong></td>`:cell(value);
   const rowClass=keywordExcluded?'keyword-excluded-row':r.AI不使用?'other-row':errorRow?'error-row':pendingRow?'pending-row':decisive?'excluded-row':bodyNegative?'body-negative-row':highlightPositive?'highlight-row':highlightNegative?'highlight-negative-row':'other-row';filterCounts.set(rowClass,(filterCounts.get(rowClass)||0)+1);
-  return `<tr class="${rowClass}">${cell(i)}<td class="article">${article}</td>${cell(r.条件+'（'+r.判定用途+'）')}${cell(r.利用AI)}${scoreCell(r.見出しNoul,'見出し')}${scoreCell(r.本文Noul,'本文')}${cell(r.しきい値)}${cell(r.採用)}<td><span class="tag ${keywordExcluded?'keyword-excluded':r.条件判定==='除外対象'?'excluded':''}">${escape(r.条件判定)}</span></td><td><strong>${escape(r.記事表示)}</strong></td><td class="detail">${details}</td></tr>`;
+  return `<tr class="${rowClass}">${cell(i)}<td class="article">${article}</td>${cell(r.条件+'（'+r.判定用途+'）')}${cell(r.利用AI)}${scoreCell(r.見出しNoul,'見出し')}${scoreCell(r.本文Noul,'本文')}${cell(r.しきい値)}<td>${escape(r.採用)}${r.見出し共有?`<br><span class="shared-decision">${escape(r.見出し共有)}</span>`:''}</td><td><span class="tag ${keywordExcluded?'keyword-excluded':r.条件判定==='除外対象'?'excluded':''}">${escape(r.条件判定)}</span></td><td><strong>${escape(r.記事表示)}</strong></td><td class="detail">${details}</td></tr>`;
  }).join('');
  const filters=[['keyword-excluded-row','キーワード除外','#e2e3ef'],['excluded-row','除外','#fff0f3'],['body-negative-row','本文で非除外','#edf8ef'],['highlight-row','ハイライト','#fff3bf'],['highlight-negative-row','本文で非ハイライト','#eadcf8'],['pending-row','未取得','#d9f2f5'],['error-row','エラー','#ffdfbd'],['other-row','通常表示','#e9eff5']];
  const controls=filters.map(([kind,label,color])=>`<label class="tag filter-label" style="background:${color}"><input type="checkbox" data-filter="${kind}" checked> ${label} (<span data-filter-count>${filterCounts.get(kind)||0}</span>)</label>`).join(' ');
  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI判定詳細 — Y!News Filter Plus</title><style>
 .text-filter{display:flex;align-items:center;gap:8px;max-width:760px;margin:12px 0 18px;font-weight:600;white-space:nowrap}.text-filter input{flex:1;width:100%;min-width:0;font:400 14px/1.6 system-ui;padding:8px 12px;border:1px solid #98abc0;border-radius:7px;background:white;color:#172b42}.text-filter input:focus-visible{outline:2px solid #1768bd;outline-offset:2px}
- .filter-guide{grid-template-columns:max-content 1fr;gap:8px 16px;margin:16px 0 24px;color:#52657a}.filter-guide dt{font-weight:600}.filter-guide dd{align-self:center} [hidden]{display:none!important}.filter-actions{flex-basis:100%;display:flex;gap:10px;margin-bottom:4px}.filter-actions button{font:600 14px/1.4 system-ui;padding:7px 12px;border:1px solid #98abc0;border-radius:7px;background:white;color:#203c59;cursor:pointer}.filter-actions button:hover{background:#e5edf7}.filter-actions button:focus-visible{outline:2px solid #1768bd;outline-offset:2px}.filters{border:0;padding:0;margin:14px 0;display:flex;flex-wrap:wrap;gap:8px}.filters legend{font-weight:600;margin-bottom:8px}.filter-label{cursor:pointer}.filter-label input{accent-color:#1768bd;vertical-align:middle}.filter-label:focus-within{outline:2px solid #1768bd;outline-offset:2px} *{box-sizing:border-box}body{margin:0;padding:24px;font:14px/1.6 system-ui,sans-serif;color:#172b42;background:#f5f8fc}h1{font-size:24px;margin:0 0 8px}p{color:#52657a}a{color:#1768bd;text-decoration:none}a:hover{text-decoration:underline}.table-wrap{overflow:auto;max-height:80vh;border:1px solid #cbd8e6;border-radius:10px;background:white}table{border-collapse:separate;border-spacing:0;width:100%;min-width:1350px}th,td{padding:12px;border-bottom:1px solid #dbe3ec;text-align:left;vertical-align:top}th{position:sticky;top:0;background:#e7eff8;z-index:1;white-space:nowrap}td{font-variant-numeric:tabular-nums}tbody tr:nth-child(even){background:#f6f9fc}tbody tr:hover{background:#edf5fd}.article{min-width:260px;max-width:420px;overflow-wrap:anywhere}.detail{min-width:260px;max-width:440px}.tag{display:inline-block;white-space:nowrap;padding:2px 8px;background:#e9eff5;border-radius:5px}tbody tr.keyword-excluded-row{background:#e2e3ef}tbody tr.keyword-excluded-row:hover{background:#d1d3e6}tbody tr.keyword-excluded-row td:first-child{border-left:4px solid #555c91}.keyword-excluded{background:#d1d3e6;color:#353c70}tbody tr.pending-row{background:#d9f2f5}tbody tr.pending-row:hover{background:#c1e7ec}tbody tr.pending-row td:first-child{border-left:4px solid #167d91}tbody tr.error-row{background:#ffdfbd}tbody tr.error-row:hover{background:#ffce9b}tbody tr.error-row td:first-child{border-left:4px solid #ad5100}tbody tr.excluded-row{background:#fff0f3}tbody tr.excluded-row:hover{background:#ffe1e8}tbody tr.excluded-row td:first-child{border-left:4px solid #c62828}tbody tr.body-negative-row{background:#edf8ef}tbody tr.body-negative-row:hover{background:#dceddf}tbody tr.body-negative-row td:first-child{border-left:4px solid #2e7d32}tbody tr.highlight-row{background:#fff3bf}tbody tr.highlight-row:hover{background:#ffe99a}tbody tr.highlight-row td:first-child{border-left:4px solid #c18b00}tbody tr.highlight-negative-row{background:#eadcf8}tbody tr.highlight-negative-row:hover{background:#ddc6f2}tbody tr.highlight-negative-row td:first-child{border-left:4px solid #7b3fa0}.decisive-score{color:#c62828;font-weight:700}.excluded{background:#fce7f0;color:#8a2854}summary{cursor:pointer;color:#1768bd}dl{display:grid;grid-template-columns:1fr 1fr;gap:6px}dd{margin:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:350px;overflow:auto;background:#fff;padding:10px;border:1px solid #dbe3ec}h3{font-size:14px}@media print{.table-wrap{max-height:none;overflow:visible}th{position:static}}
+ .filter-guide{grid-template-columns:max-content 1fr;gap:8px 16px;margin:16px 0 24px;color:#52657a}.filter-guide dt{font-weight:600}.filter-guide dd{align-self:center} [hidden]{display:none!important}.filter-actions{flex-basis:100%;display:flex;gap:10px;margin-bottom:4px}.filter-actions button{font:600 14px/1.4 system-ui;padding:7px 12px;border:1px solid #98abc0;border-radius:7px;background:white;color:#203c59;cursor:pointer}.filter-actions button:hover{background:#e5edf7}.filter-actions button:focus-visible{outline:2px solid #1768bd;outline-offset:2px}.filters{border:0;padding:0;margin:14px 0;display:flex;flex-wrap:wrap;gap:8px}.filters legend{font-weight:600;margin-bottom:8px}.filter-label{cursor:pointer}.filter-label input{accent-color:#1768bd;vertical-align:middle}.filter-label:focus-within{outline:2px solid #1768bd;outline-offset:2px} *{box-sizing:border-box}body{margin:0;padding:24px;font:14px/1.6 system-ui,sans-serif;color:#172b42;background:#f5f8fc}h1{font-size:24px;margin:0 0 8px}p{color:#52657a}a{color:#1768bd;text-decoration:none}a:hover{text-decoration:underline}.table-wrap{overflow:auto;max-height:80vh;border:1px solid #cbd8e6;border-radius:10px;background:white}table{border-collapse:separate;border-spacing:0;width:100%;min-width:1350px}th,td{padding:12px;border-bottom:1px solid #dbe3ec;text-align:left;vertical-align:top}th{position:sticky;top:0;background:#e7eff8;z-index:1;white-space:nowrap}td{font-variant-numeric:tabular-nums}tbody tr:nth-child(even){background:#f6f9fc}tbody tr:hover{background:#edf5fd}.shared-decision{display:inline-block;margin-top:6px;padding:3px 7px;border:1px solid #b8ccdc;border-radius:5px;background:#f1f7fc;color:#37536c;font-size:12px;max-width:200px}.article{min-width:260px;max-width:420px;overflow-wrap:anywhere}.detail{min-width:260px;max-width:440px}.tag{display:inline-block;white-space:nowrap;padding:2px 8px;background:#e9eff5;border-radius:5px}tbody tr.keyword-excluded-row{background:#e2e3ef}tbody tr.keyword-excluded-row:hover{background:#d1d3e6}tbody tr.keyword-excluded-row td:first-child{border-left:4px solid #555c91}.keyword-excluded{background:#d1d3e6;color:#353c70}tbody tr.pending-row{background:#d9f2f5}tbody tr.pending-row:hover{background:#c1e7ec}tbody tr.pending-row td:first-child{border-left:4px solid #167d91}tbody tr.error-row{background:#ffdfbd}tbody tr.error-row:hover{background:#ffce9b}tbody tr.error-row td:first-child{border-left:4px solid #ad5100}tbody tr.excluded-row{background:#fff0f3}tbody tr.excluded-row:hover{background:#ffe1e8}tbody tr.excluded-row td:first-child{border-left:4px solid #c62828}tbody tr.body-negative-row{background:#edf8ef}tbody tr.body-negative-row:hover{background:#dceddf}tbody tr.body-negative-row td:first-child{border-left:4px solid #2e7d32}tbody tr.highlight-row{background:#fff3bf}tbody tr.highlight-row:hover{background:#ffe99a}tbody tr.highlight-row td:first-child{border-left:4px solid #c18b00}tbody tr.highlight-negative-row{background:#eadcf8}tbody tr.highlight-negative-row:hover{background:#ddc6f2}tbody tr.highlight-negative-row td:first-child{border-left:4px solid #7b3fa0}.decisive-score{color:#c62828;font-weight:700}.excluded{background:#fce7f0;color:#8a2854}summary{cursor:pointer;color:#1768bd}dl{display:grid;grid-template-columns:1fr 1fr;gap:6px}dd{margin:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:350px;overflow:auto;background:#fff;padding:10px;border:1px solid #dbe3ec}h3{font-size:14px}@media print{.table-wrap{max-height:none;overflow:visible}th{position:static}}
  </style></head><body><h1>AI判定詳細</h1><p>${escape(new Date().toLocaleString())} 時点 · ${rows.length} 行<br>元ページ：<a href="${escape(location.href)}" target="_blank" rel="noopener noreferrer">${escape(location.href)}</a></p><label class="text-filter" for="report-text-filter">記事タイトルで絞り込み：<input id="report-text-filter" type="search" placeholder="単語を入力（部分一致）"></label><fieldset class="filters"><legend>表示する判定</legend><div class="filter-actions"><button type="button" data-filter-all="true">すべて選択</button><button type="button" data-filter-all="false">すべて選択解除</button></div>${controls}</fieldset><dl class="filter-guide"><dt>キーワード除外</dt><dd>通常の除外キーワードに該当したため機械的に除外された記事</dd><dt>除外</dt><dd>AIによる見出しまたは本文判定の結果、除外対象となった記事</dd><dt>本文で非除外</dt><dd>見出しでは除外候補となったが、本文を読んで除外とはしなかった記事</dd><dt>ハイライト</dt><dd>AIによる見出しまたは本文判定の結果、ハイライト対象となった記事</dd><dt>本文で非ハイライト</dt><dd>見出しではハイライト候補となったが、本文を読んでハイライトしなかった記事</dd><dt>未取得</dt><dd>AI判定がONで条件が設定され、結果をまだ取得していない記事。未送信・順番待ち・通信中のほか、問い合わせ上限到達、APIキー未登録、先行する通信のエラーによる停止・再試行待ちを含みます</dd><dt>エラー</dt><dd>この記事のAI判定処理、本文取得、または保存・読み込み処理でエラーが記録された記事。原因は「本文・判定の詳細」で確認できます</dd><dt>通常表示</dt><dd>除外やハイライトの対象とならず通常表示された記事。AI判定OFF、条件未設定、フィルターOFF、全体の一時停止中の記事も含みます</dd></dl><p id="filter-count" role="status">${rows.length} / ${rows.length} 行を表示</p><p id="filter-empty" hidden>絞り込み条件に該当する行はありません。</p>${rows.length?`<div class="table-wrap"><table><thead><tr>${['番号','記事','条件','利用AI','見出しNoul','本文Noul','しきい値','採用','条件判定','記事表示','詳細'].map(k=>`<th scope="col">${k}</th>`).join('')}</tr></thead><tbody>${content}</tbody></table></div>`:'<p>判定対象の記事または条件がありません。</p>'}</body></html>`;
 }
 function decisionTSV(rows){
@@ -264,12 +278,22 @@ function aiIdentity(el){
   if(!content)return null;
   return {url:u.href,content};
 }
-function aiKey(item,conditions){return JSON.stringify([5,connectionIdentity(aiLocal),item.url,item.content,conditions,config.aiConditions.length]);}
+// Headline decisions depend on the actual text and questions, not the link URL.
+function aiKey(item,conditions){return JSON.stringify([6,connectionIdentity(aiLocal),item.content,conditions,config.aiConditions.length]);}
+function migrateCacheKey(key){
+ const suffix='|article-intro-v2-2000',body=key.endsWith(suffix);
+ try{const v=JSON.parse(body?key.slice(0,-suffix.length):key);
+  if(Array.isArray(v)&&v.length===6&&v[0]===5&&typeof v[1]==='string'&&typeof v[2]==='string'&&typeof v[3]==='string'&&Array.isArray(v[4])){
+   const head=JSON.stringify([6,v[1],v[3],v[4],v[5]]);return body?bodyCacheKey(head,v[2]):head;
+  }
+ }catch{}return key;
+}
 function validDecision(entry,n){return entry&&Number.isFinite(entry.time)&&Date.now()-entry.time<AI_TTL&&entry.time<=Date.now()+60000&&Array.isArray(entry.scores)&&entry.scores.length===n&&entry.scores.every(v=>v===null||(typeof v==='number'&&v>=0&&v<=1))&&(!entry.scores.includes(null)||entry.scores.some(v=>v!==null&&v>=config.aiThreshold));}
 function pruneAI(cache){
   const result={};let size=0;
   for(const [key,v] of Object.entries(cache||{}).filter(([,v])=>v&&Number.isFinite(v.time)&&Date.now()-v.time<AI_TTL).sort((a,b)=>b[1].time-a[1].time).slice(0,2000)){
-    size+=key.length+JSON.stringify(v).length;if(size>2000000)break;result[key]=v;
+    const target=migrateCacheKey(key);if(Object.hasOwn(result,target))continue;
+    size+=target.length+JSON.stringify(v).length;if(size>2000000)break;result[target]=v;
   }return result;
 }
 function bodyOptions(local=aiLocal){
@@ -278,10 +302,10 @@ function bodyOptions(local=aiLocal){
 }
 function bodyTargets(entry,n){const o=bodyOptions();if(!o.enabled||!validDecision(entry,n)||entry.scores.some((v,i)=>isExclusionIndex(i)&&v!==null&&v>=o.high))return [];return entry.scores.flatMap((v,i)=>v!==null&&v>=o.low&&v<o.high?[i]:[]);}
 function wantsBody(entry,n){return bodyTargets(entry,n).length>0;}
-function bodyCacheKey(key){return key+'|article-intro-v2-2000';}
-function bodyApplied(cache,key,n,i){const body=cache[bodyCacheKey(key)];return validDecision(body,n)&&body.bodyIndices?.includes(i)&&body.scores[i]!==null&&bodyTargets(cache[key],n).includes(i);}
-function bodyFinished(cache,key,n){const e=cache[bodyCacheKey(key)];if(e?.unavailable&&Date.now()-e.time<3600000)return true;const targets=bodyTargets(cache[key],n);return targets.some(i=>isExclusionIndex(i)&&bodyApplied(cache,key,n,i)&&e.scores[i]>=config.aiThreshold)||targets.every(i=>bodyApplied(cache,key,n,i));}
-function finalDecision(cache,key,n){const head=cache[key];if(!validDecision(head,n))return head;const body=cache[bodyCacheKey(key)];return {...head,scores:head.scores.map((v,i)=>bodyApplied(cache,key,n,i)?body.scores[i]:v)};}
+function bodyCacheKey(key,url){return key+'|article-intro-v3-2000:'+JSON.stringify(url);}
+function bodyApplied(cache,key,n,i,url){const body=cache[bodyCacheKey(key,url)];return validDecision(body,n)&&body.bodyIndices?.includes(i)&&body.scores[i]!==null&&bodyTargets(cache[key],n).includes(i);}
+function bodyFinished(cache,key,n,url){const e=cache[bodyCacheKey(key,url)];if(e?.unavailable&&Date.now()-e.time<3600000)return true;const targets=bodyTargets(cache[key],n);return targets.some(i=>isExclusionIndex(i)&&bodyApplied(cache,key,n,i,url)&&e.scores[i]>=config.aiThreshold)||targets.every(i=>bodyApplied(cache,key,n,i,url));}
+function finalDecision(cache,key,n,url){const head=cache[key];if(!validDecision(head,n))return head;const body=cache[bodyCacheKey(key,url)];return {...head,scores:head.scores.map((v,i)=>bodyApplied(cache,key,n,i,url)?body.scores[i]:v)};}
 function safeArticleURL(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='news.yahoo.co.jp'&&/^\/(articles|pickup|expert\/articles)\//.test(u.pathname);}catch{return false;}}
 function fetchArticleHTML(url){
   if(!safeArticleURL(url))return Promise.reject(Error('本文の取得先が対象外です。'));
@@ -307,7 +331,7 @@ async function articleIntro(url){
 function aiReasons(el){
   if(!aiActive()||!connectionReady(aiLocal)||!allAIConditions().length)return [];
   const item=aiIdentity(el);if(!item)return [];
-  const entry=finalDecision(aiCache,aiKey(item,allAIConditions()),allAIConditions().length);
+  const entry=finalDecision(aiCache,aiKey(item,allAIConditions()),allAIConditions().length,item.url);
   if(!validDecision(entry,allAIConditions().length))return [];
   return config.aiConditions.filter((c,i)=>entry.scores[i]>=config.aiThreshold).map(c=>'AI: '+c);
 }
@@ -402,8 +426,9 @@ async function runAI(){
       if(keywordHidden.has(el))continue;
       const item=aiIdentity(el);if(!item)continue;
       const key=aiKey(item,allAIConditions()),n=allAIConditions().length;
-      if(seen.has(key)||skippedArticles.get(key)===epoch)continue;seen.add(key);
-      if(validDecision(aiCache[key],n)&&(!wantsBody(aiCache[key],n)||bodyFinished(aiCache,key,n)))continue;
+      const articleKey=bodyCacheKey(key,item.url);
+      if(seen.has(articleKey)||skippedArticles.get(key)===epoch||skippedArticles.get(articleKey)===epoch)continue;seen.add(articleKey);
+      if(validDecision(aiCache[key],n)&&(!wantsBody(aiCache[key],n)||bodyFinished(aiCache,key,n,item.url)))continue;
       queue.push(el);
     }
     aiProgress.total=queue.length;aiProgress.phase='判定対象を確認しました';renderAIProgress();
@@ -415,42 +440,49 @@ async function runAI(){
       if(!el.isConnected||(keywordHidden.has(el)))continue;
       const item=aiIdentity(el);if(!item)continue;
       const conditions=[...allAIConditions()], cacheKey=aiKey(item,conditions);
-      if(validDecision(aiCache[cacheKey],conditions.length)&&(!wantsBody(aiCache[cacheKey],conditions.length)||bodyFinished(aiCache,cacheKey,conditions.length)))continue;
-      if(aiRequests>=config.aiRequestLimit){aiStatus(`このページのAI問い合わせ上限（${config.aiRequestLimit}回）に達しました。`);break;}
+      if(validDecision(aiCache[cacheKey],conditions.length)&&(!wantsBody(aiCache[cacheKey],conditions.length)||bodyFinished(aiCache,cacheKey,conditions.length,item.url)))continue;
+      if(aiRequests>=config.aiRequestLimit&&!validDecision(aiCache[cacheKey],conditions.length)&&!headlineInFlight.has(cacheKey)){aiStatus(`このページのAI問い合わせ上限（${config.aiRequestLimit}回）に達しました。`);break;}
       await (async()=>{
         const local=aiLocal;
         if(keywordHidden.has(el)||!aiActive(local)||!connectionReady(local)||epoch!==aiEpoch||page!==location.href||JSON.stringify(allAIConditions())!==JSON.stringify(conditions))return;
         aiLocal=local;
         if(Date.now()<(local.blockedUntil||0)){aiStatus('AIは通信エラー後の待機中です。'+new Date(local.blockedUntil).toLocaleTimeString()+'以降に再確認します。');return;}
-        const previousErrorAt=local.lastErrorAt,requestKey=profileOf(local).key;
+        const previousErrorAt=local.lastErrorAt,requestKey=profileOf(local).key;let traceKey=cacheKey;
         const cache={...aiCache};
-        if(validDecision(cache[cacheKey],conditions.length)&&(!wantsBody(cache[cacheKey],conditions.length,local)||bodyFinished(cache,cacheKey,conditions.length)))return;
+        if(validDecision(cache[cacheKey],conditions.length)&&(!wantsBody(cache[cacheKey],conditions.length,local)||bodyFinished(cache,cacheKey,conditions.length,item.url)))return;
         try{
           if(!validDecision(cache[cacheKey],conditions.length)){
-            aiStatus(`AI見出し判定中（このページ ${aiRequests} 回）`);
-            traceAI(cacheKey,'見出し通信中','見出しをAIへ送信します。');
-            cache[cacheKey]=await jevRequest(item,conditions);
-            traceAI(cacheKey,'見出し完了','見出しの判定値を取得しました。');
-            if(page===location.href)aiStats.acquired.add(cacheKey);
-            if(epoch!==aiEpoch||page!==location.href)return;
-            await saveAIResult(cacheKey,cache[cacheKey],epoch);
+            let pending=headlineInFlight.get(cacheKey);
+            if(!pending){
+              aiStatus(`AI見出し判定中（このページ ${aiRequests} 回）`);
+              pending=(async()=>{
+                traceAI(cacheKey,'見出し通信中','見出しをAIへ送信します。同じ見出しには結果を共有します。');
+                const result=await jevRequest(item,conditions);
+                if(epoch!==aiEpoch||page!==location.href)return null;
+                traceAI(cacheKey,'見出し完了','見出しの判定値を取得しました。');aiStats.acquired.add(cacheKey);
+                await saveAIResult(cacheKey,result,epoch);return result;
+              })();
+              headlineInFlight.set(cacheKey,pending);
+            }
+            try{cache[cacheKey]=await pending;}finally{if(headlineInFlight.get(cacheKey)===pending)headlineInFlight.delete(cacheKey);}
+            if(epoch!==aiEpoch||page!==location.href||!cache[cacheKey])return;
           }
-          if(aiActive()&&Date.now()>=(aiLocal.blockedUntil||0)&&!keywordHidden.has(el)&&wantsBody(cache[cacheKey],conditions.length,local)&&!bodyFinished(cache,cacheKey,conditions.length)&&aiRequests<config.aiRequestLimit){
-            let intro='';aiStatus('判断が曖昧な記事の本文冒頭を取得中…');
-            traceAI(cacheKey,'本文取得中','記事本文を取得します。');
-            try{intro=await articleIntro(item.url);if(!intro)traceAI(cacheKey,'本文取得失敗','本文テキストが空でした。');}catch(e){traceAI(cacheKey,'本文取得失敗',e.message||'記事本文を取得できません。');cache[bodyCacheKey(cacheKey)]={time:Date.now(),unavailable:true};}
+          if(aiActive()&&Date.now()>=(aiLocal.blockedUntil||0)&&!keywordHidden.has(el)&&wantsBody(cache[cacheKey],conditions.length,local)&&!bodyFinished(cache,cacheKey,conditions.length,item.url)&&aiRequests<config.aiRequestLimit){
+            let intro='';traceKey=bodyCacheKey(cacheKey,item.url);aiStatus('判断が曖昧な記事の本文冒頭を取得中…');
+            traceAI(traceKey,'本文取得中','記事本文を取得します。');
+            try{intro=await articleIntro(item.url);if(!intro)traceAI(traceKey,'本文取得失敗','本文テキストが空でした。');}catch(e){traceAI(traceKey,'本文取得失敗',e.message||'記事本文を取得できません。');cache[bodyCacheKey(cacheKey,item.url)]={time:Date.now(),unavailable:true};}
             if(epoch!==aiEpoch||page!==location.href)return;
             if(intro&&!keywordHidden.has(el)){aiStatus(`AI本文追加判定中（このページ ${aiRequests} 回）`);
               const sentText=item.content+'\n本文冒頭：'+intro;
-              traceAI(cacheKey,'本文通信中','曖昧だった条件について本文をAIへ送信します。');
-              cache[bodyCacheKey(cacheKey)]=await jevRequest({...item,content:sentText},conditions,'body',cache[cacheKey],cacheKey);
-              traceAI(cacheKey,'本文完了','本文の判定値を取得しました。');
-              cache[bodyCacheKey(cacheKey)].sentText=sentText;
-              if(page===location.href)aiStats.acquired.add(bodyCacheKey(cacheKey));
+              traceAI(traceKey,'本文通信中','曖昧だった条件について本文をAIへ送信します。');
+              cache[bodyCacheKey(cacheKey,item.url)]=await jevRequest({...item,content:sentText},conditions,'body',cache[cacheKey],cacheKey);
+              traceAI(traceKey,'本文完了','本文の判定値を取得しました。');
+              cache[bodyCacheKey(cacheKey,item.url)].sentText=sentText;
+              if(page===location.href)aiStats.acquired.add(bodyCacheKey(cacheKey,item.url));
             }
           }
           if(epoch!==aiEpoch||page!==location.href)return;
-          if(cache[bodyCacheKey(cacheKey)])await saveAIResult(bodyCacheKey(cacheKey),cache[bodyCacheKey(cacheKey)],epoch);
+          if(cache[bodyCacheKey(cacheKey,item.url)])await saveAIResult(bodyCacheKey(cacheKey,item.url),cache[bodyCacheKey(cacheKey,item.url)],epoch);
           // 失敗後に開始した再試行の成功だけで通知を解除する。同時実行中の古い成功は除外する。
           if(local.failures&&!local.stopped)await aiLock(async()=>{
             const latest=await GM.getValue(AI_LOCAL,{});
@@ -461,9 +493,10 @@ async function runAI(){
           aiStatus(`AI判定済み：キャッシュ ${Object.keys(aiCache).length} 件／このページの通信 ${aiRequests} 回`);
         }catch(e){
           if(epoch!==aiEpoch||page!==location.href)return;
-          traceAI(cacheKey,e.kind==='refusal'?'回答なし':e.limit?'上限到達':'エラー',e.kind==='refusal'?'この記事の処理をスキップしました。':e.message||String(e));
+          if(e&&typeof e==='object'){if(handledRequestErrors.has(e))return;handledRequestErrors.add(e);}
+          traceAI(traceKey,e.kind==='refusal'?'回答なし':e.limit?'上限到達':'エラー',e.kind==='refusal'?'この記事の処理をスキップしました。':e.message||String(e));
           if(e.scope==='article'||e.kind==='refusal'){
-            skippedArticles.set(cacheKey,epoch);
+            skippedArticles.set(traceKey,epoch);
             return;
           }
           if(e.kind==='changed'){await loadAI();return;}
@@ -770,17 +803,17 @@ function scan() {
       }
       if(!wanted.has(el)&&aiActive()&&connectionReady(aiLocal)){
         const item=aiIdentity(el),n=allAIConditions().length;
-        if(item&&n){const key=aiKey(item,allAIConditions()),entry=finalDecision(aiCache,key,n);
+        if(item&&n){const key=aiKey(item,allAIConditions()),entry=finalDecision(aiCache,key,n,item.url);
           if(validDecision(entry,n)){
             const nonExcluded=[];
             config.aiConditions.forEach((condition,i)=>{
-              const reason='AI: '+condition,score=entry.scores[i],fromBody=bodyApplied(aiCache,key,n,i);
+              const reason='AI: '+condition,score=entry.scores[i],fromBody=bodyApplied(aiCache,key,n,i,item.url);
               if(score!==null&&score>=config.aiThreshold){if(!temporarilyShownWords.has(reason)){wanted.add(el);countReason(reason);addBreakdown(fromBody?4:3,condition);}}
               else if(fromBody&&score!==null)nonExcluded.push(condition);
             });
             if(!wanted.has(el))for(const condition of nonExcluded)addBreakdown(5,condition);
             if(!wanted.has(el))config.aiInterests.forEach((condition,j)=>{
-              const i=config.aiConditions.length+j,score=entry.scores[i],fromBody=bodyApplied(aiCache,key,n,i);
+              const i=config.aiConditions.length+j,score=entry.scores[i],fromBody=bodyApplied(aiCache,key,n,i,item.url);
               if(score!==null&&score>=config.aiThreshold){highlighted.add(el);addBreakdown(fromBody?1:0,condition);}
               else if(fromBody&&score!==null)addBreakdown(2,condition);
             });

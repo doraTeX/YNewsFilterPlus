@@ -22,15 +22,18 @@ Yahoo!ニュースの記事一覧を、キーワード、または AIによる�
 
 ## AI判定の接続先
 
-AI判定は任意の機能で、**初期状態では無効**です。次の3種類の接続先に対応します。
+AI判定はオプション機能で、**初期状態では無効**です。次の4種類の接続先に対応します。
 
 | 接続先 | 必要な設定 |
 | --- | --- |
 | Jev（初期値） | TypeSafeのAPIキーのみ。既存のキーを引き継ぎます |
 | OpenAI Decisions | OpenAI APIキー。モデルは `gpt-6-luna` |
 | Cloudflare Clef / Clef-flash | CloudflareアカウントID、Workers AI権限のあるAPIトークン、モデルの選択 |
+| SubQ Snap | SubQ APIキー。モデルは `subq-snap-1.2` |
 
-Clef・OpenAIでは「この接続先への通信を許可」を押し、ブラウザの権限を許可してください。APIの応答は最大30秒待ちます。
+SubQ Snap・Clef・OpenAIでは「この接続先への通信を許可」を押し、ブラウザの権限を許可してください。APIの応答は最大30秒待ちます。
+
+同じ見出し・AI接続先・モデル・判定条件の見出し判定は、記事URLが違っても結果を共有します。同時に処理が始まっても見出しの問い合わせは1回にまとめます。本文の追加判定はURLごとに分け、別記事の本文判定を流用しません。判定表には共有する見出し判定番号を表示し、通信ログは代表の番号にまとめます。詳しくは[キャッシュと結果の共有](docs/HEADLINE_CACHE.ja.md)を参照してください。
 
 接続先・モデル・URL・APIキーは端末内に保存し、Chrome同期や設定JSONには含めません。キーは接続先ごとに保存します。キャッシュも接続先とモデルで分離します。モデルを変えた場合は判定値の傾向を確認し、必要に応じてしきい値を調整してください。
 
@@ -38,7 +41,7 @@ Clef・OpenAIでは「この接続先への通信を許可」を押し、ブラ�
 
 接続仕様：[Clef](https://developers.cloudflare.com/workers-ai/models/clef/)、[OpenAI Decisions](https://developers.openai.com/api/docs/guides/decisions)。
 
-設定手順： [Jev](docs/JEV_SETUP.md) ／ [OpenAI Decisions](docs/OPENAI_DECISIONS_SETUP.md) ／ [Cloudflare Clef](docs/CLOUDFLARE_SETUP.md)
+設定手順： [Jev](docs/JEV_SETUP.md) ／ [OpenAI Decisions](docs/OPENAI_DECISIONS_SETUP.md) ／ [Cloudflare Clef](docs/CLOUDFLARE_SETUP.md) ／ [SubQ Snap](docs/SUBQ_SNAP_SETUP.md)
 
 ## 導入
 
@@ -95,7 +98,7 @@ npm run package
 
 ## プライバシー
 
-本拡張は開発者のサーバーを持たず、利用者のデータを開発者や広告・解析事業者へ送信しません。通信先は Yahoo! JAPAN の上記ドメインと、利用者が設定・選択したAI接続先（TypeSafe・Cloudflare・OpenAI）です。詳細は [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) をご覧ください。
+本拡張は開発者のサーバーを持たず、利用者のデータを開発者や広告・解析事業者へ送信しません。通信先は Yahoo! JAPAN の上記ドメインと、利用者が設定・選択したAI接続先（TypeSafe・Cloudflare・OpenAI・Subquadratic）です。詳細は [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) をご覧ください。
 
 ## 原作
 
