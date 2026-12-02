@@ -664,3 +664,18 @@ it('別URLの本文判定が失敗しても、同じ見出しのほかの本文�
  for(const get of requests.filter(r=>r.method==='GET'))get.onload({status:200,responseText:`<div itemprop="articleBody"><p>${'本文内容'.repeat(30)}</p></div>`});await vi.advanceTimersByTimeAsync(20);
  const bodies=requests.filter(r=>r.method==='POST').slice(1);expect(bodies).toHaveLength(2);bodies[0].onload({status:413,responseText:'{}'});bodies[1].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.95}}})});await vi.advanceTimersByTimeAsync(1500);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(1);expect(requests.filter(r=>r.method==='POST')).toHaveLength(3);expect(store.yne_plus_jev_local_v1.stopped).not.toBe(true);
 });
+it.each(['single','same-url','different-url'])('%sの複数条件は掲載の共有と同じ記事内の通信ログ参照を区別する',async mode=>{
+ const count=mode==='single'?1:2;
+ document.body.innerHTML='<main><ul>'+Array.from({length:count},(_,i)=>`<li><a href="https://news.yahoo.co.jp/articles/${mode==='different-url'?i:'same'}">同じ見出し</a></li>`).join('')+'</ul></main>';
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['除外'],aiInterests:['興味'],aiBodyEnabled:true});store.yne_plus_jev_local_v1={key:'test'};const report=vi.fn();await boot({openReport:report});await vi.advanceTimersByTimeAsync(1000);
+ requests[0].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.6},q1:{noul:.6}}})});await vi.advanceTimersByTimeAsync(20);
+ for(const request of requests.filter(r=>r.method==='GET'))request.onload({status:200,responseText:`<div itemprop="articleBody"><p>${'本文内容'.repeat(30)}</p></div>`});await vi.advanceTimersByTimeAsync(20);
+ for(const request of requests.filter(r=>r.method==='POST').slice(1))request.onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.95},q1:{noul:.1}}})});await vi.advanceTimersByTimeAsync(1000);
+ expect(requests.filter(r=>r.method==='POST')).toHaveLength(mode==='different-url'?3:2);
+ Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細を表で開く')!.click();await vi.advanceTimersByTimeAsync(1);const doc=new DOMParser().parseFromString(report.mock.calls.at(-1)![0],'text/html'),rows=doc.querySelectorAll('tbody tr');expect(rows).toHaveLength(count*2);
+ const field=(row:Element,label:string)=>Array.from(row.querySelectorAll('dt')).find(n=>n.textContent===label)!.nextElementSibling!.textContent;
+ for(const row of Array.from(rows).slice(0,2)){expect(field(row,'見出し取得元')).toBe('このページでAPI取得');expect(field(row,'本文取得元')).toBe('このページでAPI取得');}
+ expect(rows[1].textContent).toContain('同じ記事の見出しの通信ログ');expect(rows[1].textContent).toContain('同じ記事の本文の通信ログ');
+ if(count===2)for(const row of Array.from(rows).slice(2)){expect(field(row,'見出し取得元')).toContain('番号0の見出し結果を再利用');expect(field(row,'本文取得元')).toBe(mode==='same-url'?'番号0の本文結果を再利用（追加通信なし）':'このページでAPI取得');}
+ expect(Array.from(rows).filter(row=>row.textContent!.includes('· 見出し通信中'))).toHaveLength(1);expect(doc.querySelectorAll('.shared-decision')).toHaveLength(count===2?4:0);
+});

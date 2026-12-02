@@ -135,7 +135,7 @@ function decisionRows(){
  const rows=[],bypass=aiBypass(),groups=new Map(),bodyOwners=new Map();
  const elements=candidates();
  for(const el of elements){if(keywordHidden.has(el))continue;const item=aiIdentity(el);if(!item)continue;const key=aiKey(item,allAIConditions());
-  if(!groups.has(key))groups.set(key,{number:groups.size+1,count:0,owner:null});groups.get(key).count++;
+  if(!groups.has(key))groups.set(key,{number:groups.size+1,count:0,owner:null,ownerEl:el});groups.get(key).count++;
  }
  for(const el of elements){
   const item=aiIdentity(el);if(!item)continue;
@@ -154,12 +154,12 @@ function decisionRows(){
    const useBody=bodyApplied(aiCache,key,n,i,item.url);
    const condition=allAIConditions()[i]||'',score=n&&validDecision(entry,n)?entry.scores[i]:null;
    const number=rows.length;if(group.owner===null)group.owner=number;
-   if(!bodyOwners.has(articleKey))bodyOwners.set(articleKey,number);
-   const headShared=number!==group.owner,bodyShared=number!==bodyOwners.get(articleKey),headTrace=aiStats.traces.get(key),bodyTrace=aiStats.traces.get(articleKey);
-   const headLog=headShared?(hasHead||headTrace?`見出しの通信ログは番号${group.owner}と共通です。この行のための見出しの追加通信はありません。`:''):(headTrace?.events.join('\n')||'このタブでは見出しの通信をしていません。');
-   const bodyLog=bodyTrace?(bodyShared?`本文の通信ログは番号${bodyOwners.get(articleKey)}と共通です。この行のための本文の追加通信はありません。`:bodyTrace.events.join('\n')):'';
+   if(!bodyOwners.has(articleKey))bodyOwners.set(articleKey,{el,row:number});
+   const headShared=el!==group.ownerEl,bodyOwner=bodyOwners.get(articleKey),bodyShared=el!==bodyOwner.el,headTrace=aiStats.traces.get(key),bodyTrace=aiStats.traces.get(articleKey);
+   const headLog=number!==group.owner?(hasHead||headTrace?`${headShared?'見出し':'同じ記事の見出し'}の通信ログは番号${group.owner}と共通です。この行のための見出しの追加通信はありません。`:''):(headTrace?.events.join('\n')||'このタブでは見出しの通信をしていません。');
+   const bodyLog=bodyTrace?(number!==bodyOwner.row?`${bodyShared?'本文':'同じ記事の本文'}の通信ログは番号${bodyOwner.row}と共通です。この行のための本文の追加通信はありません。`:bodyTrace.events.join('\n')):'';
    const headSource=hasHead?(aiStats.acquired.has(key)?headShared?`番号${group.owner}の見出し結果を再利用（追加通信なし）`:'このページでAPI取得':'保存済みキャッシュ'):(bypass?'対象外':'未取得');
-   const bodySource=hasBody?(aiStats.acquired.has(articleKey)?bodyShared?`番号${bodyOwners.get(articleKey)}の本文結果を再利用（追加通信なし）`:'このページでAPI取得':'保存済みキャッシュ'):'本文判定なし';
+   const bodySource=hasBody?(aiStats.acquired.has(articleKey)?bodyShared?`番号${bodyOwner.row}の本文結果を再利用（追加通信なし）`:'このページでAPI取得':'保存済みキャッシュ'):'本文判定なし';
    rows.push({...pendingDetail(key,el,score===null||(!useBody&&bodyTargets(head,n).includes(i)&&!bodyFinished(aiCache,key,n,item.url))),記事:item.content,URL:item.url,条件:condition,判定用途:!n?'対象外':isExclusionIndex(i)?'除外':'ハイライト',利用AI:score!==null?aiLabel:aiStats.usedAIs.has(key)?aiStats.usedAIs.get(key)+'（判定結果なし）':bypass?'不使用（'+bypass+'）':aiLabel+'（未判定）',見出しNoul:hasHead?head.scores[i]:null,本文Noul:hasBody&&body.bodyIndices?.includes(i)?body.scores[i]:null,
     本文判定に送信したテキスト:hasBody&&body.bodyIndices?.includes(i)?(typeof body.sentText==='string'?body.sentText:'旧キャッシュ：送信テキストの記録なし'):'本文判定なし',
     キーワード除外:keywordHidden.has(el),AI不使用:!!bypass,
