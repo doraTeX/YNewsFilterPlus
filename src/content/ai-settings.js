@@ -38,7 +38,6 @@ export function connectionUI({parent,text,button,local,bridge,status,applySettin
   modelLabel.hidden=shown!=='clef';model.replaceChildren();
   const values=shown==='clef'?['clef','clef-flash']:p.model?[p.model]:[''];
   for(const value of values){const o=text('option',value,model);o.value=value;}model.value=p.model;
-  permission.hidden=shown==='jev';
   hint.textContent=(shown==='openai'?'通常のOpenAI APIキーを使用します。':'')+`${PROVIDERS[shown]}へ記事テキストと判定条件を送信します。利用料金は接続先との契約に従います。`;
  }
  provider.addEventListener('change',()=>{capture();shown=provider.value;drafts.provider=shown;revision++;render();});

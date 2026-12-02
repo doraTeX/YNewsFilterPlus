@@ -689,3 +689,15 @@ it.each([0,1])('本文追加判定の対象が条件%sだけなら他の条件�
  for(const n of [1-index,3-index])expect(field(rows[n],'本文取得元')).toBe('本文判定なし');expect(field(rows[index],'本文取得元')).toBe('このページでAPI取得');expect(field(rows[2+index],'本文取得元')).toContain('再利用');
  Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細をTSVでコピー')!.click();await vi.advanceTimersByTimeAsync(1);const tsv=copy.mock.calls.at(-1)![0].split('\r\n').map((line:string)=>line.split('\t')),column=tsv[0].indexOf('本文取得元');expect(tsv[2-index][column]).toBe('本文判定なし');expect(tsv[4-index][column]).toBe('本文判定なし');
 });
+
+it.each([false,true])('Jevの接続許可ボタンを表示し、許可=%sに応じて停止解除する',async granted=>{
+ Object.assign(store.yne_plus_settings_v2,{aiEnabled:true,aiConditions:[],aiInterests:[]});store.yne_plus_jev_local_v1={key:'saved-jev',stopped:true,lastError:'通信が許可されていません。'};
+ const requestAIOrigin=vi.fn(async()=>granted);await boot({requestAIOrigin});Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='閉じて設定を開く')!.click();await vi.advanceTimersByTimeAsync(10);const permission=Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='この接続先への通信を許可')!;
+ expect(permission.hidden).toBe(false);expect(requestAIOrigin).not.toHaveBeenCalled();permission.click();await vi.advanceTimersByTimeAsync(10);expect(requestAIOrigin).toHaveBeenCalledWith('jev');expect(store.yne_plus_jev_local_v1.stopped).toBe(!granted);expect(store.yne_plus_jev_local_v1.key).toBe('saved-jev');expect(requests).toHaveLength(0);
+});
+it('Jevの未許可による停止から、保存済みキーを保って許可後に判定を再開する',async()=>{
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['文化'],aiInterests:[]});store.yne_plus_jev_local_v1={key:'saved-jev',stopped:true,errorKind:'permission',lastError:'Jevへの通信が許可されていません。'};
+ const requestAIOrigin=vi.fn(async()=>true);await boot({requestAIOrigin});await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(0);Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='閉じて設定を開く')!.click();await vi.advanceTimersByTimeAsync(10);
+ Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='この接続先への通信を許可')!.click();await vi.advanceTimersByTimeAsync(1000);expect(store.yne_plus_jev_local_v1.stopped).toBe(false);expect(store.yne_plus_jev_local_v1.key).toBe('saved-jev');expect(requestAIOrigin).toHaveBeenCalledWith('jev');expect(requests).toHaveLength(2);
+ for(const r of requests)r.onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:JSON.parse(r.data).state.news_text.includes('文化')?.95:.1}}})});await vi.advanceTimersByTimeAsync(1000);expect(document.querySelector('[data-yne-plus-hidden]')!.textContent).toContain('文化');
+});

@@ -1,12 +1,13 @@
 import {afterEach,it,expect,vi} from 'vitest';
 import {network} from '../src/background/network';
-import {connection,connectionIdentity} from '../src/shared/ai.js';
+import {connection,connectionIdentity,connectionOrigin} from '../src/shared/ai.js';
 afterEach(()=>vi.unstubAllGlobals());
 function setup(local:any,permitted=true){
  const fetch=vi.fn().mockResolvedValue({status:200,text:async()=>'{}',headers:new Headers(),url:'test'});
- vi.stubGlobal('fetch',fetch);vi.stubGlobal('chrome',{storage:{local:{get:async()=>({yne_plus_jev_local_v1:local})}},permissions:{contains:async()=>permitted}});
+ const permissions={contains:vi.fn(async()=>permitted)};
+ vi.stubGlobal('fetch',fetch);vi.stubGlobal('chrome',{storage:{local:{get:async()=>({yne_plus_jev_local_v1:local})}},permissions});
  const c=connection(local);
- return {fetch,request:{method:'POST',url:c.url,connection:connectionIdentity(local),data:JSON.stringify({model:c.model})}};
+ return {fetch,permissions,request:{method:'POST',url:c.url,connection:connectionIdentity(local),data:JSON.stringify({model:c.model})}};
 }
 it('バックグラウンドは保存した接続先のキーだけを付ける',async()=>{
  const {fetch,request}=setup({key:'jev-secret',provider:'openai',profiles:{openai:{key:'openai-secret'}}});
@@ -36,4 +37,10 @@ it('通信のAbortと巨大な応答を区別する',async()=>{
  await expect(fetchResult('https://api.openai.com',{},1,'openai')).rejects.toMatchObject({kind:'timeout'});
  fetch.mockResolvedValueOnce({status:200,text:async()=>'x'.repeat(6000001)});
  await expect(fetchResult('https://api.openai.com',{},100,'openai')).rejects.toMatchObject({kind:'size',stop:false,scope:'article'});
+});
+
+it.each(['jev','openai','clef','subq'])('%sは許可前に送信せず、その接続先の許可後にだけ認証して送信する',async provider=>{
+ const local={provider,profiles:{[provider]:{key:'secret-'+provider,accountId:'a'.repeat(32)}}};
+ let context=setup(local,false);await expect(network({request:context.request})).rejects.toMatchObject({kind:'permission',provider});expect(context.fetch).not.toHaveBeenCalled();expect(context.permissions.contains).toHaveBeenCalledWith({origins:[connectionOrigin(provider)]});
+ context=setup(local,true);await network({request:context.request});expect(context.fetch).toHaveBeenCalledWith(connection(local).url,expect.objectContaining({headers:{Authorization:'Bearer secret-'+provider,'Content-Type':'application/json'}}));
 });
