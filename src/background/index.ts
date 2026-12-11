@@ -5,14 +5,14 @@ import {updateToolbarBadge} from './badge';
 import {SETTINGS,HISTORY} from '../shared/sync';
 import {defaults} from '../shared/settings.js';
 import {YAHOO_HOSTS} from '../shared/hosts';
-import {AI_LOCAL,connectionOrigin,migrateRetiredAI} from '../shared/ai.js';
+import {AI_LOCAL,connectionOrigin,migrateRetiredAI,migrateSnap13} from '../shared/ai.js';
 import {network} from './network';
 const store=new Store();
 const tabDebug=new TabDebug(chrome.storage.session,'ynfp_debug:');
 const keys=new Set([SETTINGS,HISTORY,AI_LOCAL,'yne_plus_jev_cache_v1','yne_plus_v1']);
 const ready=store.queue(async()=>{
  const local=(await chrome.storage.local.get(AI_LOCAL))[AI_LOCAL];
- if(local){const migrated=migrateRetiredAI(local);if(migrated!==local)await chrome.storage.local.set({[AI_LOCAL]:migrated});}
+ if(local){const migrated=migrateSnap13(migrateRetiredAI(local));if(migrated!==local)await chrome.storage.local.set({[AI_LOCAL]:migrated});}
  const cacheKey='yne_plus_jev_cache_v1',cache=(await chrome.storage.local.get(cacheKey))[cacheKey];
  if(cache){const kept=Object.fromEntries(Object.entries(cache).filter(([key])=>{try{return JSON.parse(JSON.parse(key.split('|article-intro-')[0])[1])[0]!=='ollaya';}catch{return true;}}));if(Object.keys(kept).length!==Object.keys(cache).length)await chrome.storage.local.set({[cacheKey]:kept});}
  return store.reconcile();
@@ -41,7 +41,7 @@ async function handle(m:any,sender:chrome.runtime.MessageSender){
   return {enabled:await tabDebug.get(tabId),available:true};
  }
  case 'GET':if(!keys.has(m.key))throw Error('保存キーが不正です');return (await chrome.storage.local.get(m.key))[m.key]??m.fallback;
- case 'SET':if(!keys.has(m.key)||m.key===SETTINGS||m.key===HISTORY)throw Error('保存キーが不正です');await chrome.storage.local.set({[m.key]:m.value});return null;
+ case 'SET':if(!keys.has(m.key)||m.key===SETTINGS||m.key===HISTORY)throw Error('保存キーが不正です');await chrome.storage.local.set({[m.key]:m.key===AI_LOCAL?migrateSnap13(m.value):m.value});return null;
  case 'SAVE':await store.queue(async()=>{if(m.reason==='migration'&&JSON.stringify(m.value)===JSON.stringify(defaults)&&!(await chrome.storage.local.get(SETTINGS))[SETTINGS])return;await store.save(m.value,m.reason,m.expected);});schedule();return null;
  case 'SYNC':await store.queue(()=>store.reconcile());return null;
  case 'SYNC_STATUS':return store.queue(()=>store.status());

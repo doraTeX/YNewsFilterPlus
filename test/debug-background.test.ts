@@ -36,3 +36,13 @@ it('設定専用タブからツールバーを押すと同じページへ開く�
  const action=vi.mocked(chrome.action.onClicked.addListener).mock.calls[0][0];action({id:7,url:'chrome-extension://test-extension/src/dashboard/index.html'} as any);
  await vi.waitFor(()=>expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({type:'OPEN_SETTINGS_PAGE',tabId:7}));expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();expect(chrome.runtime.openOptionsPage).not.toHaveBeenCalled();
 });
+
+it.each(['subq','openai'])('起動時に%s選択中でも保存済みSnap設定を移行し、再保存でも旧モデルへ戻さない',async provider=>{
+ const key='yne_plus_jev_local_v1',old={provider,profiles:{subq:{key:'subq-saved',model:'subq-snap-1.2'},openai:{key:'openai-saved'}},stopped:true,blockedUntil:123};
+ await chrome.storage.local.set({[key]:old});vi.resetModules();await import('../src/background/index');
+ const next=await send({type:'GET',key});expect(next).toEqual({...old,profiles:{...old.profiles,subq:{...old.profiles.subq,model:'subq-snap-1.3'}}});
+ expect((await chrome.storage.local.get(key))[key]).toEqual(next);
+ await send({type:'SET',key,value:old});expect((await chrome.storage.local.get(key))[key]).toEqual(next);
+ vi.mocked(chrome.storage.local.set).mockClear();vi.resetModules();await import('../src/background/index');await send({type:'GET',key});
+ expect(vi.mocked(chrome.storage.local.set).mock.calls.filter(([value])=>key in value)).toHaveLength(0);
+});

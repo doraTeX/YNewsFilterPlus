@@ -593,16 +593,16 @@ it('SubQへの切り替えでキーを分離し、通信許可を明示的に要
  store.yne_plus_settings_v2.aiEnabled=true;store.yne_plus_jev_local_v1={key:'jev-only'};const requestAIOrigin=vi.fn(async()=>true);await boot({requestAIOrigin});
  const provider=root.querySelector<HTMLSelectElement>('[aria-label="利用するAI"]')!;provider.value='subq';provider.dispatchEvent(new Event('change',{bubbles:true}));await vi.advanceTimersByTimeAsync(10);
  const key=root.querySelector<HTMLInputElement>('[aria-label="SubQ APIキー"]')!;expect(key.placeholder).not.toContain('登録済み');key.value='subq-only';key.dispatchEvent(new Event('change',{bubbles:true}));await vi.advanceTimersByTimeAsync(600);
- expect(store.yne_plus_jev_local_v1.profiles.subq).toMatchObject({key:'subq-only',model:'subq-snap-1.2'});expect(store.yne_plus_jev_local_v1.profiles.jev.key).toBe('jev-only');
+ expect(store.yne_plus_jev_local_v1.profiles.subq).toMatchObject({key:'subq-only',model:'subq-snap-1.3'});expect(store.yne_plus_jev_local_v1.profiles.jev.key).toBe('jev-only');
  requests.at(-1).onload({status:200,responseText:JSON.stringify({answers:{q0:{type:'noul',noul:.9}},usage:{input_tokens:10,output_tokens:0}})});await vi.advanceTimersByTimeAsync(10);
  const permission=Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='この接続先への通信を許可')!;expect(permission.hidden).toBe(false);permission.click();await vi.advanceTimersByTimeAsync(10);expect(requestAIOrigin).toHaveBeenCalledWith('subq');
  provider.value='jev';provider.dispatchEvent(new Event('change',{bubbles:true}));await vi.advanceTimersByTimeAsync(10);expect(store.yne_plus_jev_local_v1.profiles.subq.key).toBe('subq-only');expect(root.querySelector<HTMLInputElement>('[aria-label="Jev APIキー"]')!.placeholder).toContain('登録済み');
 });
 it('SubQの判定を除外とハイライトに使い、判定表へ実際のAIを記録する',async()=>{
  Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['文化'],aiInterests:['科学']});store.yne_plus_jev_local_v1={provider:'subq',profiles:{subq:{key:'subq-only'}}};const report=vi.fn();await boot({openReport:report});await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(2);
- for(const request of requests){expect(request.url).toBe('https://api.subq.ai/v1/systemone');const body=JSON.parse(request.data);expect(body.model).toBe('subq-snap-1.2');const culture=body.state.news_text.includes('文化');request.onload({status:200,responseText:JSON.stringify({answers:{q0:{type:'noul',noul:culture?.95:.05},q1:{type:'noul',noul:culture?.05:.95}},usage:{input_tokens:40,output_tokens:0}})});}
+ for(const request of requests){expect(request.url).toBe('https://api.subq.ai/v1/systemone');const body=JSON.parse(request.data);expect(body.model).toBe('subq-snap-1.3');const culture=body.state.news_text.includes('文化');request.onload({status:200,responseText:JSON.stringify({answers:{q0:{type:'noul',noul:culture?.95:.05},q1:{type:'noul',noul:culture?.05:.95}},usage:{input_tokens:40,output_tokens:0}})});}
  await vi.advanceTimersByTimeAsync(500);expect(document.querySelector('[data-yne-plus-hidden]')!.textContent).toContain('文化');expect(document.querySelector('[data-yne-plus-highlight]')!.textContent).toContain('科学');
- Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細を表で開く')!.click();await vi.advanceTimersByTimeAsync(1);expect(report.mock.calls.at(-1)![0]).toContain('SubQ Snap / subq-snap-1.2');
+ Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='判定詳細を表で開く')!.click();await vi.advanceTimersByTimeAsync(1);expect(report.mock.calls.at(-1)![0]).toContain('SubQ Snap / subq-snap-1.3');
 });
 
 it.each([true,false])('同じ見出しの2掲載（URL同一=%s）の通信回数と判定表の行数を区別する',async sameURL=>{
@@ -700,4 +700,14 @@ it('Jevの未許可による停止から、保存済みキーを保って許可�
  const requestAIOrigin=vi.fn(async()=>true);await boot({requestAIOrigin});await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(0);Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='閉じて設定を開く')!.click();await vi.advanceTimersByTimeAsync(10);
  Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='この接続先への通信を許可')!.click();await vi.advanceTimersByTimeAsync(1000);expect(store.yne_plus_jev_local_v1.stopped).toBe(false);expect(store.yne_plus_jev_local_v1.key).toBe('saved-jev');expect(requestAIOrigin).toHaveBeenCalledWith('jev');expect(requests).toHaveLength(2);
  for(const r of requests)r.onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:JSON.parse(r.data).state.news_text.includes('文化')?.95:.1}}})});await vi.advanceTimersByTimeAsync(1000);expect(document.querySelector('[data-yne-plus-hidden]')!.textContent).toContain('文化');
+});
+
+it('保存済みSnap 1.2設定でも1.3を送信し、旧モデルのキャッシュを採用しない',async()=>{
+ const title='同じ見出し',url='https://news.yahoo.co.jp/articles/old-model';document.body.innerHTML=`<main><ul><li><a href="${url}">${title}</a></li></ul></main>`;
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['対象'],aiInterests:[],aiBodyEnabled:false});
+ store.yne_plus_jev_local_v1={provider:'subq',profiles:{subq:{key:'subq-only',model:'subq-snap-1.2'}}};
+ const identity=JSON.stringify(['subq','https://api.subq.ai/v1/systemone','subq-snap-1.2']),head=JSON.stringify([6,identity,title,['対象'],1]);
+ store.yne_plus_jev_cache_v1={[head]:{time:Date.now(),scores:[.95]}};
+ await boot();await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(1);expect(JSON.parse(requests[0].data).model).toBe('subq-snap-1.3');
+ requests[0].onload({status:200,responseText:JSON.stringify({answers:{q0:{type:'noul',noul:.05}}})});await vi.advanceTimersByTimeAsync(1000);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(0);
 });
