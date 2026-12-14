@@ -1,4 +1,4 @@
-import {PROVIDERS,providerOf,profileOf} from '../shared/ai.js';
+import {PROVIDERS,CLEF_MODELS,providerOf,profileOf} from '../shared/ai.js';
 
 export function connectionUI({parent,text,button,local,bridge,status,applySettings,onDelete}){
  const initial=(value=local())=>({provider:providerOf(value),profiles:Object.fromEntries(Object.keys(PROVIDERS).map(id=>[id,profileOf(value,id)]))});
@@ -6,7 +6,7 @@ export function connectionUI({parent,text,button,local,bridge,status,applySettin
  const box=text('div','',parent,'ai-connection');
  text('h3','利用するAI',box);
  const providerLabel=text('label','接続先',box),provider=text('select','',providerLabel);provider.setAttribute('aria-label','利用するAI');
- for(const [value,label]of Object.entries(PROVIDERS)){const o=text('option',value==='clef'?'Cloudflare Clef / Clef-flash':label,provider);o.value=value;}provider.value=shown;
+ for(const [value,label]of Object.entries(PROVIDERS)){const o=text('option',label,provider);o.value=value;}provider.value=shown;
  const keyRow=text('div','',box);keyRow.style.cssText='display:flex;align-items:center;gap:16px';
  const key=text('input','',keyRow);key.type='password';key.autocomplete='off';key.style.cssText='flex:1;min-width:0';
  const deleteKey=button('APIキーを削除',async()=>{
@@ -36,7 +36,7 @@ export function connectionUI({parent,text,button,local,bridge,status,applySettin
   key.placeholder=p.key?'APIキー登録済み（変更時だけ入力）':shown==='clef'?'Workers AI権限を持つAPIトークン':shown==='openai'?'OpenAI APIキー':`${PROVIDERS[shown]} APIキー`;
   accountLabel.hidden=shown!=='clef';account.value=p.accountId;
   modelLabel.hidden=shown!=='clef';model.replaceChildren();
-  const values=shown==='clef'?['clef','clef-flash']:p.model?[p.model]:[''];
+  const values=shown==='clef'?CLEF_MODELS:p.model?[p.model]:[''];
   for(const value of values){const o=text('option',value,model);o.value=value;}model.value=p.model;
   hint.textContent=(shown==='openai'?'通常のOpenAI APIキーを使用します。':'')+`${PROVIDERS[shown]}へ記事テキストと判定条件を送信します。利用料金は接続先との契約に従います。`;
  }

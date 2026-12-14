@@ -354,7 +354,7 @@ it('設定済みでも認証エラーで停止中ならブロック全体をエ�
  expect(section.querySelector('fieldset [role=alert]')!.textContent).toContain('HTTP 401');
 });
 
-it.each(['clef','clef-flash'])('利用AI %s を表とTSVに表示し、未判定・通常キーワードを区別する',async(model)=>{
+it.each(['clef','clef-2','clef-flash'])('利用AI %s を表とTSVに表示し、未判定・通常キーワードを区別する',async(model)=>{
  Object.assign(store.yne_plus_settings_v2,{aiEnabled:true,aiInterests:['文化']});
  store.yne_plus_jev_local_v1={provider:'clef',profiles:{clef:{key:'secret-token',accountId:'a'.repeat(32),model}}};
  const copy=vi.fn(),report=vi.fn();await boot({openReport:report},{setClipboard:copy});
@@ -710,4 +710,20 @@ it('保存済みSnap 1.2設定でも1.3を送信し、旧モデルのキャッ�
  store.yne_plus_jev_cache_v1={[head]:{time:Date.now(),scores:[.95]}};
  await boot();await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(1);expect(JSON.parse(requests[0].data).model).toBe('subq-snap-1.3');
  requests[0].onload({status:200,responseText:JSON.stringify({answers:{q0:{type:'noul',noul:.05}}})});await vi.advanceTimersByTimeAsync(1000);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(0);
+});
+
+it.each(['clef','clef-flash',undefined])('既存のClefモデル%jを引き継ぎ、Clef 2を選んで保存・再表示できる',async savedModel=>{
+ Object.assign(store.yne_plus_settings_v2,{aiEnabled:false});store.yne_plus_jev_local_v1={provider:'clef',profiles:{clef:{key:'cf-saved',accountId:'a'.repeat(32),...(savedModel?{model:savedModel}:{})}}};
+ await boot();let model=root.querySelector<HTMLSelectElement>('[aria-label="AIモデル"]')!;
+ expect(Array.from(model.options).map(o=>o.value)).toEqual(['clef','clef-2','clef-flash']);expect(model.value).toBe(savedModel||'clef');
+ model.value='clef-2';model.dispatchEvent(new Event('change',{bubbles:true}));await vi.advanceTimersByTimeAsync(600);
+ expect(store.yne_plus_jev_local_v1.profiles.clef).toMatchObject({model:'clef-2',key:'cf-saved',accountId:'a'.repeat(32)});
+ await closeSettings();menus['Y!News Filter Plus 設定']();await vi.advanceTimersByTimeAsync(10);model=root.querySelector<HTMLSelectElement>('[aria-label="AIモデル"]')!;expect(model.value).toBe('clef-2');expect(requests).toHaveLength(0);
+});
+it('新規Cloudflare接続のモデル初期値はClef-flashで、他の接続先へ切り替えても保持する',async()=>{
+ store.yne_plus_jev_local_v1={provider:'jev'};await boot();const provider=root.querySelector<HTMLSelectElement>('[aria-label="利用するAI"]')!;
+ provider.value='clef';provider.dispatchEvent(new Event('change',{bubbles:true}));await vi.advanceTimersByTimeAsync(600);
+ expect(root.querySelector<HTMLSelectElement>('[aria-label="AIモデル"]')!.value).toBe('clef-flash');
+ for(const id of ['jev','clef']){provider.value=id;provider.dispatchEvent(new Event('change',{bubbles:true}));await vi.advanceTimersByTimeAsync(600);}
+ expect(store.yne_plus_jev_local_v1.profiles.clef.model).toBe('clef-flash');expect(requests).toHaveLength(0);
 });

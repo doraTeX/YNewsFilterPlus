@@ -46,3 +46,11 @@ it.each(['subq','openai'])('起動時に%s選択中でも保存済みSnap設定�
  vi.mocked(chrome.storage.local.set).mockClear();vi.resetModules();await import('../src/background/index');await send({type:'GET',key});
  expect(vi.mocked(chrome.storage.local.set).mock.calls.filter(([value])=>key in value)).toHaveLength(0);
 });
+
+it.each(['clef','openai'])('起動時に%s選択中でもモデル未保存の旧Cloudflare接続をClefとして固定する',async provider=>{
+ const key='yne_plus_jev_local_v1',old={provider,profiles:{clef:{key:'cf-saved',accountId:'a'.repeat(32)}},stopped:true};
+ await chrome.storage.local.set({[key]:old});vi.resetModules();await import('../src/background/index');
+ const next=await send({type:'GET',key});expect(next).toEqual({...old,profiles:{clef:{...old.profiles.clef,model:'clef'}}});
+ expect((await chrome.storage.local.get(key))[key]).toEqual(next);
+ vi.mocked(chrome.storage.local.set).mockClear();vi.resetModules();await import('../src/background/index');await send({type:'GET',key});expect(vi.mocked(chrome.storage.local.set).mock.calls.filter(([value])=>key in value)).toHaveLength(0);
+});

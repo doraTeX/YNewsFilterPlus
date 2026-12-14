@@ -2,13 +2,14 @@ import {aiError} from './ai-errors.js';
 // Connection settings are local to this browser; legacy `key` belongs only to Jev.
 export const AI_LOCAL='yne_plus_jev_local_v1';
 export const PROVIDERS={jev:'Jev',openai:'OpenAI Decisions',clef:'Cloudflare Clef',subq:'SubQ Snap'};
+export const CLEF_MODELS=['clef','clef-2','clef-flash'];
 export const SUBQ_MODEL='subq-snap-1.3';
 export function providerOf(local={}){const id=local.provider||'jev';if(!Object.hasOwn(PROVIDERS,id))throw Error('未対応の接続先です');return id;}
 export function profileOf(local={},id=providerOf(local)){
  const saved=local.profiles?.[id]||{};
  // 保存済みの旧モデルも送信・表示・キャッシュ識別のすべてで1.3として扱う。
  const model=id==='subq'&&(!saved.model||saved.model==='subq-snap-1.2')?SUBQ_MODEL:saved.model;
- return {key:id==='jev'?(saved.key??local.key??''):(saved.key||''),accountId:saved.accountId||'',model:model||(id==='jev'?'jev-1.13.0':id==='openai'?'gpt-6-luna':id==='clef'?'clef':id==='subq'?SUBQ_MODEL:'')};
+ return {key:id==='jev'?(saved.key??local.key??''):(saved.key||''),accountId:saved.accountId||'',model:model||(id==='jev'?'jev-1.13.0':id==='openai'?'gpt-6-luna':id==='clef'?(saved.key||saved.accountId?'clef':'clef-flash'):id==='subq'?SUBQ_MODEL:'')};
 }
 // 起動時に保存データも移行する。他の接続先・APIキー・停止状態は保持する。
 export function migrateSnap13(local={}){
@@ -18,6 +19,12 @@ export function migrateSnap13(local={}){
  if(saved.model===model)return local;
  return {...local,profiles:{...local.profiles,subq:{...saved,model}}};
 }
+// モデル名を省略していた旧接続は、従来のClefを明示保存して引き継ぐ。
+export function migrateClefDefault(local={}){
+ const saved=local.profiles?.clef;
+ if(!saved||saved.model||!(saved.key||saved.accountId))return local;
+ return {...local,profiles:{...local.profiles,clef:{...saved,model:'clef'}}};
+}
 export function connection(local={}){
  const provider=providerOf(local),p=profileOf(local,provider);
  let url;
@@ -26,7 +33,7 @@ export function connection(local={}){
  if(provider==='openai')url='https://api.openai.com/v1/decisions';
  if(provider==='clef'){
   if(!/^[a-f\d]{32}$/i.test(p.accountId))throw Error('CloudflareのアカウントID（32桁）を入力してください');
-  if(!['clef','clef-flash'].includes(p.model))throw Error('Clefのモデルを選択してください');
+  if(!CLEF_MODELS.includes(p.model))throw Error('Clefのモデルを選択してください');
   url=`https://api.cloudflare.com/client/v4/accounts/${p.accountId}/ai/run/@cf/cloudflare/${p.model}`;
  }
  return {provider,...p,url,key:p.key,timeout:30000};

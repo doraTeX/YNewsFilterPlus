@@ -44,3 +44,10 @@ it.each(['jev','openai','clef','subq'])('%sは許可前に送信せず、その�
  let context=setup(local,false);await expect(network({request:context.request})).rejects.toMatchObject({kind:'permission',provider});expect(context.fetch).not.toHaveBeenCalled();expect(context.permissions.contains).toHaveBeenCalledWith({origins:[connectionOrigin(provider)]});
  context=setup(local,true);await network({request:context.request});expect(context.fetch).toHaveBeenCalledWith(connection(local).url,expect.objectContaining({headers:{Authorization:'Bearer secret-'+provider,'Content-Type':'application/json'}}));
 });
+
+it('Clef 2の許可・認証・モデル一致を確認し、旧モデルの要求は送信しない',async()=>{
+ const local={provider:'clef',profiles:{clef:{key:'cf-secret',accountId:'a'.repeat(32),model:'clef-2'}}};
+ let c=setup(local,false);await expect(network({request:c.request})).rejects.toMatchObject({kind:'permission'});expect(c.fetch).not.toHaveBeenCalled();
+ c=setup(local);await network({request:c.request});expect(c.fetch.mock.calls[0][0]).toContain('/@cf/cloudflare/clef-2');expect(c.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer cf-secret');
+ c.fetch.mockClear();await expect(network({request:{...c.request,data:JSON.stringify({model:'clef'})}})).rejects.toMatchObject({kind:'changed'});expect(c.fetch).not.toHaveBeenCalled();
+});
