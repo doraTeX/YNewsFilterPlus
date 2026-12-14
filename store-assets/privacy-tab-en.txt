@@ -1,4 +1,4 @@
-Chrome Web Store privacy tab — Y!News Filter Plus 0.2.5
+Chrome Web Store privacy tab — Y!News Filter Plus 0.2.6
 
 Paste only the body below each heading into its matching field. Each body is within 1,000 characters. Required and optional host permissions share ONE justification field. Data usage uses checkboxes.
 

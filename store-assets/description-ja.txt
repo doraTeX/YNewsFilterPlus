@@ -21,7 +21,7 @@
 ■ 利用するAIの設定
 ・Jev：TypeSafe AIで取得したAPIキーを入力します。
 ・OpenAI Decisions：OpenAI APIキーを入力します。
-・Cloudflare Clef：CloudflareアカウントIDとWorkers AIのAPIトークンを入力し、モデル（clef / clef-flash）を選びます。
+・Cloudflare Clef：CloudflareアカウントIDとWorkers AIのAPIトークンを入力し、モデル（clef / clef-2 / clef-flash）を選びます。
 ・SubQ Snap：SubQのAPIキーを入力します。
 
 各AIの詳しい設定手順は、GitHubのリポジトリにある設定ガイドをご覧ください。
