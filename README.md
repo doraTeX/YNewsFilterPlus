@@ -28,7 +28,7 @@ AI判定はオプション機能で、**初期状態では無効**です。次�
 | --- | --- |
 | Jev（初期値） | TypeSafeのAPIキーのみ。既存のキーを引き継ぎます |
 | OpenAI Decisions | OpenAI APIキー。モデルは `gpt-6-luna` |
-| Cloudflare Clef / Clef-flash | CloudflareアカウントID、Workers AI権限のあるAPIトークン、モデルの選択 |
+| Cloudflare Clef | CloudflareアカウントID、Workers AI権限のあるAPIトークン、モデルの選択 |
 | SubQ Snap | SubQ APIキー。モデルは `subq-snap-1.3` |
 
 Jevを含むすべての接続先で「この接続先への通信を許可」を押し、ブラウザの権限を許可してください。APIの応答は最大30秒待ちます。
