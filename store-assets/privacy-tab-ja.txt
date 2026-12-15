@@ -1,4 +1,4 @@
-Chrome Web Store プライバシー欄 — Y!News Filter Plus 0.2.6
+Chrome Web Store プライバシー欄 — Y!News Filter Plus 0.2.7
 
 画面の各入力欄に、見出し直下の本文だけを貼り付けてください。各本文は1,000文字以内です。必須・オプションのホスト権限は同じ1つの理由欄にまとめます。
 
