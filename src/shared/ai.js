@@ -3,13 +3,14 @@ import {aiError} from './ai-errors.js';
 export const AI_LOCAL='yne_plus_jev_local_v1';
 export const PROVIDERS={jev:'Jev',openai:'OpenAI Decisions',clef:'Cloudflare Clef',subq:'SubQ Snap'};
 export const CLEF_MODELS=['clef','clef-2','clef-flash'];
+export const JEV_MODEL='jev-1.14.0';
 export const SUBQ_MODEL='subq-snap-1.3';
 export function providerOf(local={}){const id=local.provider||'jev';if(!Object.hasOwn(PROVIDERS,id))throw Error('未対応の接続先です');return id;}
 export function profileOf(local={},id=providerOf(local)){
  const saved=local.profiles?.[id]||{};
- // 保存済みの旧モデルも送信・表示・キャッシュ識別のすべてで1.3として扱う。
- const model=id==='subq'&&(!saved.model||saved.model==='subq-snap-1.2')?SUBQ_MODEL:saved.model;
- return {key:id==='jev'?(saved.key??local.key??''):(saved.key||''),accountId:saved.accountId||'',model:model||(id==='jev'?'jev-1.13.0':id==='openai'?'gpt-6-luna':id==='clef'?(saved.key||saved.accountId?'clef':'clef-flash'):id==='subq'?SUBQ_MODEL:'')};
+ // 旧モデル指定も送信・表示・キャッシュ識別のすべてで更新後のモデルとして扱う。
+ const model=id==='subq'&&(!saved.model||saved.model==='subq-snap-1.2')?SUBQ_MODEL:id==='jev'&&(!saved.model||saved.model==='jev-1.13.0')?JEV_MODEL:saved.model;
+ return {key:id==='jev'?(saved.key??local.key??''):(saved.key||''),accountId:saved.accountId||'',model:model||(id==='jev'?JEV_MODEL:id==='openai'?'gpt-6-luna':id==='clef'?(saved.key||saved.accountId?'clef':'clef-flash'):id==='subq'?SUBQ_MODEL:'')};
 }
 // 起動時に保存データも移行する。他の接続先・APIキー・停止状態は保持する。
 export function migrateSnap13(local={}){
@@ -24,6 +25,15 @@ export function migrateClefDefault(local={}){
  const saved=local.profiles?.clef;
  if(!saved||saved.model||!(saved.key||saved.accountId))return local;
  return {...local,profiles:{...local.profiles,clef:{...saved,model:'clef'}}};
+}
+// 旧形式のJevキーも保持し、非選択中のプロファイルを含めてモデルを移行する。
+/** @param {Record<string, any>} local */
+export function migrateJev114(local={}){
+ const saved=local.profiles?.jev;
+ if(!saved&&!local.key)return local;
+ const profile=profileOf(local,'jev');
+ if(saved?.model===profile.model)return local;
+ return {...local,profiles:{...local.profiles,jev:{...saved,key:profile.key,model:profile.model}}};
 }
 export function connection(local={}){
  const provider=providerOf(local),p=profileOf(local,provider);
