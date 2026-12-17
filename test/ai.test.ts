@@ -2,7 +2,7 @@ import {it,expect} from 'vitest';
 import {migrateRetiredAI,connection,connectionReady,connectionIdentity,requestBody,readDecision} from '../src/shared/ai.js';
 const questions={q2:{type:'noul',instructions:'関連していますか？',criteria:{true:'主題である',false:'言及のみ'}}};
 it('旧Jev設定を引き継ぎ、他の接続先にそのキーを送らない',()=>{
- expect(connection({key:'legacy'})).toMatchObject({provider:'jev',key:'legacy',model:'jev-1.14.0',url:'https://api.typesafe.ai/v1/systemone'});
+ expect(connection({key:'legacy'})).toMatchObject({provider:'jev',key:'legacy',model:'jev-1.16.0',url:'https://api.typesafe.ai/v1/systemone'});
  expect(connection({key:'legacy',provider:'openai'}).key).toBe('');
  expect(connectionReady({provider:'openai',key:'legacy'})).toBe(false);
 });

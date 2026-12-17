@@ -55,9 +55,9 @@ it.each(['clef','openai'])('起動時に%s選択中でもモデル未保存の�
  vi.mocked(chrome.storage.local.set).mockClear();vi.resetModules();await import('../src/background/index');await send({type:'GET',key});expect(vi.mocked(chrome.storage.local.set).mock.calls.filter(([value])=>key in value)).toHaveLength(0);
 });
 
-it.each([{key:'legacy-jev',provider:'openai'},{provider:'jev',profiles:{jev:{key:'saved-jev',model:'jev-1.13.0'}}}])('保存済みJev設定を起動時と旧設定再保存時に1.14へ永続移行する',async old=>{
+it.each([{key:'legacy-jev',provider:'openai'},...['jev-1.13.0','jev-1.14.0'].map(model=>({provider:'jev',profiles:{jev:{key:'saved-jev',model}}}))])('保存済みJev設定を起動時と旧設定再保存時に1.16へ永続移行する',async old=>{
  const key='yne_plus_jev_local_v1';await chrome.storage.local.set({[key]:old});vi.resetModules();await import('../src/background/index');const next=await send({type:'GET',key});
- expect(next.profiles.jev).toEqual({key:'key' in old?old.key:'saved-jev',model:'jev-1.14.0'});expect(next.provider).toBe(old.provider);expect((await chrome.storage.local.get(key))[key]).toEqual(next);
+ expect(next.profiles.jev).toEqual({key:'key' in old?old.key:'saved-jev',model:'jev-1.16.0'});expect(next.provider).toBe(old.provider);expect((await chrome.storage.local.get(key))[key]).toEqual(next);
  await send({type:'SET',key,value:old});expect((await chrome.storage.local.get(key))[key]).toEqual(next);
  vi.mocked(chrome.storage.local.set).mockClear();vi.resetModules();await import('../src/background/index');await send({type:'GET',key});expect(vi.mocked(chrome.storage.local.set).mock.calls.filter(([value])=>key in value)).toHaveLength(0);
 });

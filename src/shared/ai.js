@@ -3,13 +3,13 @@ import {aiError} from './ai-errors.js';
 export const AI_LOCAL='yne_plus_jev_local_v1';
 export const PROVIDERS={jev:'Jev',openai:'OpenAI Decisions',clef:'Cloudflare Clef',subq:'SubQ Snap'};
 export const CLEF_MODELS=['clef','clef-2','clef-flash'];
-export const JEV_MODEL='jev-1.14.0';
+export const JEV_MODEL='jev-1.16.0';
 export const SUBQ_MODEL='subq-snap-1.3';
 export function providerOf(local={}){const id=local.provider||'jev';if(!Object.hasOwn(PROVIDERS,id))throw Error('未対応の接続先です');return id;}
 export function profileOf(local={},id=providerOf(local)){
  const saved=local.profiles?.[id]||{};
  // 旧モデル指定も送信・表示・キャッシュ識別のすべてで更新後のモデルとして扱う。
- const model=id==='subq'&&(!saved.model||saved.model==='subq-snap-1.2')?SUBQ_MODEL:id==='jev'&&(!saved.model||saved.model==='jev-1.13.0')?JEV_MODEL:saved.model;
+ const model=id==='subq'&&(!saved.model||saved.model==='subq-snap-1.2')?SUBQ_MODEL:id==='jev'&&(!saved.model||['jev-1.13.0','jev-1.14.0'].includes(saved.model))?JEV_MODEL:saved.model;
  return {key:id==='jev'?(saved.key??local.key??''):(saved.key||''),accountId:saved.accountId||'',model:model||(id==='jev'?JEV_MODEL:id==='openai'?'gpt-6-luna':id==='clef'?(saved.key||saved.accountId?'clef':'clef-flash'):id==='subq'?SUBQ_MODEL:'')};
 }
 // 起動時に保存データも移行する。他の接続先・APIキー・停止状態は保持する。
@@ -28,7 +28,7 @@ export function migrateClefDefault(local={}){
 }
 // 旧形式のJevキーも保持し、非選択中のプロファイルを含めてモデルを移行する。
 /** @param {Record<string, any>} local */
-export function migrateJev114(local={}){
+export function migrateJev116(local={}){
  const saved=local.profiles?.jev;
  if(!saved&&!local.key)return local;
  const profile=profileOf(local,'jev');

@@ -545,7 +545,7 @@ it('デバッグ継続出力は設定を保存せず、同じタブの再ロー�
  await closeSettings();await boot({...bridge,debugState:async()=>({enabled:false,available:true})});expect(root.querySelector<HTMLInputElement>('[aria-label="Consoleに継続出力（デバッグ用）"]')!.checked).toBe(false);
 });
 
-it.each([['jev','jev-1.14.0','Jev'],['openai','gpt-6-luna','OpenAI Decisions'],['clef','clef','Cloudflare Clef']])('未送信でも判定予定の%sのモデルを表示し、応答待ちとの状況を分ける',async(provider,model,label)=>{
+it.each([['jev','jev-1.16.0','Jev'],['openai','gpt-6-luna','OpenAI Decisions'],['clef','clef','Cloudflare Clef']])('未送信でも判定予定の%sのモデルを表示し、応答待ちとの状況を分ける',async(provider,model,label)=>{
  const previous=Object.getOwnPropertyDescriptor(navigator,'locks');let release!:()=>void;
  Object.defineProperty(navigator,'locks',{configurable:true,value:{request:(name:string,fn:()=>any)=>name==='yne-plus-jev-batch'?new Promise(resolve=>{release=()=>resolve(fn());}):Promise.resolve(fn())}});
  try{
@@ -728,9 +728,9 @@ it('新規Cloudflare接続のモデル初期値はClef-flashで、他の接続�
  expect(store.yne_plus_jev_local_v1.profiles.clef.model).toBe('clef-flash');expect(requests).toHaveLength(0);
 });
 
-it('保存済みJev 1.13設定でも1.14を送信し、1.13の判定キャッシュは流用しない',async()=>{
+it.each(['jev-1.13.0','jev-1.14.0'])('保存済みJev %s設定でも1.16を送信し、旧判定キャッシュは流用しない',async model=>{
  const title='文化の記事',url='https://news.yahoo.co.jp/articles/jev-old';document.body.innerHTML=`<main><ul><li><a href="${url}">${title}</a></li></ul></main>`;
- Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['対象'],aiInterests:[]});store.yne_plus_jev_local_v1={profiles:{jev:{key:'jev-saved',model:'jev-1.13.0'}}};
- const identity=JSON.stringify(['jev','https://api.typesafe.ai/v1/systemone','jev-1.13.0']),key=JSON.stringify([6,identity,title,['対象'],1]);store.yne_plus_jev_cache_v1={[key]:{time:Date.now(),scores:[.99]}};
- await boot();await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(1);expect(JSON.parse(requests[0].data).model).toBe('jev-1.14.0');requests[0].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.05}}})});await vi.advanceTimersByTimeAsync(1000);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(0);
+ Object.assign(store.yne_plus_settings_v2,{rows:[],aiEnabled:true,aiConditions:['対象'],aiInterests:[]});store.yne_plus_jev_local_v1={profiles:{jev:{key:'jev-saved',model}}};
+ const identity=JSON.stringify(['jev','https://api.typesafe.ai/v1/systemone',model]),key=JSON.stringify([6,identity,title,['対象'],1]);store.yne_plus_jev_cache_v1={[key]:{time:Date.now(),scores:[.99]}};
+ await boot();await vi.advanceTimersByTimeAsync(1000);expect(requests).toHaveLength(1);expect(JSON.parse(requests[0].data).model).toBe('jev-1.16.0');requests[0].onload({status:200,responseText:JSON.stringify({answers:{q0:{noul:.05}}})});await vi.advanceTimersByTimeAsync(1000);expect(document.querySelectorAll('[data-yne-plus-hidden]')).toHaveLength(0);
 });
