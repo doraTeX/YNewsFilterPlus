@@ -58,6 +58,7 @@ export function connectionOrigin(id){
  // Chrome host patterns do not include a port; network requests still validate the exact URL.
  return new URL(url).protocol+'//'+new URL(url).hostname+'/*';
 }
+/** @returns {Record<string, string>} */
 export function authHeaders(c){return c.key?(c.provider==='gemini'?{'x-goog-api-key':c.key}:{Authorization:'Bearer '+c.key}):{};}
 export function requestBody(c,content,questions){
  if(c.provider==='gemini')return {model:c.model,input:content,questions:Object.fromEntries(Object.entries(questions).map(([name,q])=>[name,{type:'noul',instructions:q.instructions,...(q.criteria?{criteria:{true_description:q.criteria.true,false_description:q.criteria.false}}:{})}]))};
