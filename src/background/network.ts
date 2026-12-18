@@ -1,5 +1,5 @@
 import {aiError} from '../shared/ai-errors.js';
-import {AI_LOCAL,connection,connectionOrigin,connectionIdentity} from '../shared/ai.js';
+import {AI_LOCAL,connection,connectionOrigin,connectionIdentity,authHeaders} from '../shared/ai.js';
 export async function fetchResult(url:string,options:RequestInit,timeoutMs:number,provider='',phase='判定'){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),timeoutMs);
  try{
@@ -19,5 +19,5 @@ export async function network(message:any){
  if(!await chrome.permissions.contains({origins:[connectionOrigin(c.provider)]}))throw aiError(c.provider,'permission');
  const body=JSON.parse(r.data);
  if(body.model!==c.model)throw aiError(c.provider,'changed');
- return fetchResult(u.href,{method:'POST',headers:{'Content-Type':'application/json',...(c.key?{Authorization:'Bearer '+c.key}:{})},body:r.data},c.timeout,c.provider);
+ return fetchResult(u.href,{method:'POST',headers:{'Content-Type':'application/json',...authHeaders(c)},body:r.data},c.timeout,c.provider);
 }

@@ -51,3 +51,13 @@ it('Clef 2の許可・認証・モデル一致を確認し、旧モデルの要�
  c=setup(local);await network({request:c.request});expect(c.fetch.mock.calls[0][0]).toContain('/@cf/cloudflare/clef-2');expect(c.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer cf-secret');
  c.fetch.mockClear();await expect(network({request:{...c.request,data:JSON.stringify({model:'clef'})}})).rejects.toMatchObject({kind:'changed'});expect(c.fetch).not.toHaveBeenCalled();
 });
+
+it('Geminiは許可後にだけGoogle専用キーで送信し、別URL・モデル・外部ヘッダーを受け付けない',async()=>{
+ const local={provider:'gemini',key:'jev-secret',profiles:{gemini:{key:'gemini-secret'}}};
+ let c=setup(local,false);await expect(network({request:c.request})).rejects.toMatchObject({kind:'permission',provider:'gemini'});expect(c.fetch).not.toHaveBeenCalled();
+ c=setup(local,true);await network({request:{...c.request,headers:{Authorization:'Bearer malicious','x-goog-api-key':'other'}}});
+ expect(c.fetch).toHaveBeenCalledWith('https://generativelanguage.googleapis.com/v1beta/decisions',expect.objectContaining({headers:{'Content-Type':'application/json','x-goog-api-key':'gemini-secret'},credentials:'omit',redirect:'error'}));
+ c.fetch.mockClear();
+ for(const url of ['https://generativelanguage.googleapis.com:444/v1beta/decisions','https://generativelanguage.googleapis.com/v1beta/decisions?key=leaked','https://evil.test/v1beta/decisions'])await expect(network({request:{...c.request,url}})).rejects.toMatchObject({kind:'changed'});
+ await expect(network({request:{...c.request,data:JSON.stringify({model:'gemini-decision-1'})}})).rejects.toMatchObject({kind:'changed'});expect(c.fetch).not.toHaveBeenCalled();
+});

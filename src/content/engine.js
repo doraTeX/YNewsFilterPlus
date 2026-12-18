@@ -4,7 +4,7 @@ import {createHoverMenu} from './hover-menu.js';
 import {highlightCSS} from '../shared/highlight.js';
 import {aiError,httpError,failureState} from '../shared/ai-errors.js';
 import {defaults,validate,normalize,parseRows,shouldHide,cleanRows} from '../shared/settings.js';
-import {PROVIDERS,providerOf,connection,connectionReady,connectionIdentity,profileOf,requestBody,readDecision} from '../shared/ai.js';
+import {PROVIDERS,providerOf,connection,connectionReady,connectionIdentity,profileOf,requestBody,readDecision,authHeaders} from '../shared/ai.js';
 import {connectionUI} from './ai-settings.js';
 import {TARGETS} from './selectors.js';
 export async function startEngine(GM,bridge){
@@ -362,7 +362,7 @@ function jevSingleRequest(item,conditions,stage='headline',targets=conditions.ma
       // 設定中の接続先ではなく、実際に送信したAIを判定表に記録する。
       if(reportKey)stats.usedAIs.set(reportKey,PROVIDERS[c.provider]+' / '+c.model);
       const request=GM.xmlHttpRequest({method:'POST',url:c.url,anonymous:true,timeout:c.timeout,connection:identity,
-        headers:{...(c.key?{Authorization:'Bearer '+c.key}:{}),'Content-Type':'application/json'},data:JSON.stringify(requestBody(c,item.content,questions)),
+        headers:{...authHeaders(c),'Content-Type':'application/json'},data:JSON.stringify(requestBody(c,item.content,questions)),
         onload:r=>{if(settled)return;if(r.status!==200){const e=httpError(c.provider,r.status,r.responseText);e.retry=headersOf(r.responseHeaders)['retry-after'];finish(e);return;}
           try{const data=readDecision(c,JSON.parse(r.responseText),targets);
             const input=data.usage?.input_tokens,output=data.usage?.output_tokens;

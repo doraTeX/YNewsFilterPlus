@@ -32,13 +32,13 @@ export function connectionUI({parent,text,button,local,bridge,status,applySettin
  }
  function render(){
   const p=drafts.profiles[shown];key.value='';
-  key.setAttribute('aria-label',shown==='jev'?'Jev APIキー':shown==='clef'?'Cloudflare APIトークン':shown==='subq'?'SubQ APIキー':'OpenAI APIキー');
-  key.placeholder=p.key?'APIキー登録済み（変更時だけ入力）':shown==='clef'?'Workers AI権限を持つAPIトークン':shown==='openai'?'OpenAI APIキー':`${PROVIDERS[shown]} APIキー`;
+  key.setAttribute('aria-label',shown==='jev'?'Jev APIキー':shown==='clef'?'Cloudflare APIトークン':shown==='subq'?'SubQ APIキー':shown==='gemini'?'Gemini APIキー':'OpenAI APIキー');
+  key.placeholder=p.key?'APIキー登録済み（変更時だけ入力）':shown==='clef'?'Workers AI権限を持つAPIトークン':shown==='openai'?'OpenAI APIキー':shown==='gemini'?'Gemini APIキー':`${PROVIDERS[shown]} APIキー`;
   accountLabel.hidden=shown!=='clef';account.value=p.accountId;
   modelLabel.hidden=shown!=='clef';model.replaceChildren();
   const values=shown==='clef'?CLEF_MODELS:p.model?[p.model]:[''];
   for(const value of values){const o=text('option',value,model);o.value=value;}model.value=p.model;
-  hint.textContent=(shown==='openai'?'通常のOpenAI APIキーを使用します。':'')+`${PROVIDERS[shown]}へ記事テキストと判定条件を送信します。利用料金は接続先との契約に従います。`;
+  hint.textContent=(shown==='openai'?'通常のOpenAI APIキーを使用します。':shown==='gemini'?'Google AI StudioのGemini APIキーを使用します。無料枠では送信内容がGoogleのサービス改善に利用される場合があります。':'')+`${PROVIDERS[shown]}へ記事テキストと判定条件を送信します。利用料金は接続先との契約に従います。`;
  }
  provider.addEventListener('change',()=>{capture();shown=provider.value;drafts.provider=shown;revision++;render();});
  render();
