@@ -29,6 +29,7 @@ AI判定はオプション機能で、**初期状態では無効**です。次�
 | Jev（初期値） | TypeSafeのAPIキーのみ。既存のキーを引き継ぎます |
 | OpenAI Decisions | OpenAI APIキー。モデルは `gpt-6-luna` |
 | Cloudflare Clef | CloudflareアカウントID、Workers AI権限のあるAPIトークン、モデルの選択 |
+| Gemini Decisions | Google AI StudioのGemini APIキー。モデルは `gemini-decision-2` |
 | SubQ Snap | SubQ APIキー。モデルは `subq-snap-1.3` |
 
 Jevを含むすべての接続先で「この接続先への通信を許可」を押し、ブラウザの権限を許可してください。APIの応答は最大30秒待ちます。
@@ -41,7 +42,7 @@ Jevを含むすべての接続先で「この接続先への通信を許可」�
 
 接続仕様：[Clef](https://developers.cloudflare.com/workers-ai/models/clef/)、[OpenAI Decisions](https://developers.openai.com/api/docs/guides/decisions)。
 
-設定手順： [Jev](docs/JEV_SETUP.md) ／ [OpenAI Decisions](docs/OPENAI_DECISIONS_SETUP.md) ／ [Cloudflare Clef](docs/CLOUDFLARE_SETUP.md) ／ [SubQ Snap](docs/SUBQ_SNAP_SETUP.md)
+設定手順： [Jev](docs/JEV_SETUP.md) ／ [OpenAI Decisions](docs/OPENAI_DECISIONS_SETUP.md) ／ [Cloudflare Clef](docs/CLOUDFLARE_SETUP.md) ／ [SubQ Snap](docs/SUBQ_SNAP_SETUP.md) ／ [Gemini Decisions](docs/GEMINI_DECISIONS_SETUP.md)
 
 ## 導入
 
@@ -98,7 +99,7 @@ npm run package
 
 ## プライバシー
 
-本拡張は開発者のサーバーを持たず、利用者のデータを開発者や広告・解析事業者へ送信しません。通信先は Yahoo! JAPAN の上記ドメインと、利用者が設定・選択したAI接続先（TypeSafe・Cloudflare・OpenAI・Subquadratic）です。詳細は [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) をご覧ください。
+本拡張は開発者のサーバーを持たず、利用者のデータを開発者や広告・解析事業者へ送信しません。通信先は Yahoo! JAPAN の上記ドメインと、利用者が設定・選択したAI接続先（TypeSafe・Cloudflare・OpenAI・Subquadratic・Google）です。詳細は [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) をご覧ください。
 
 ## 原作
 

@@ -1,9 +1,9 @@
-Chrome Web Store プライバシー欄 — Y!News Filter Plus 0.2.7
+Chrome Web Store プライバシー欄 — Y!News Filter Plus
 
 画面の各入力欄に、見出し直下の本文だけを貼り付けてください。各本文は1,000文字以内です。必須・オプションのホスト権限は同じ1つの理由欄にまとめます。
 
 [1] 単一用途の説明
-Yahoo!ニュースの記事一覧を、利用者が指定したキーワード、またはオプション機能のAI判定（Jev、OpenAI Decisions、Cloudflare Clef、SubQ Snap）により、非表示・ハイライトにすること。
+Yahoo!ニュースの記事一覧を、利用者が指定したキーワード、またはオプション機能のAI判定（Jev、OpenAI Decisions、Cloudflare Clef、SubQ Snap、Gemini Decisions）により、非表示・ハイライトにすること。
 
 [2] storage が必要な理由
 除外キーワード、AIの判定条件、表示設定、接続設定、APIキー／トークン、判定キャッシュ、設定履歴をchrome.storageに保存します。Chrome同期は初期ONで、設定からOFFにできます。有効な間はキーワード・判定条件・表示設定を同じGoogleアカウントのChrome間で同期します。認証情報・接続設定・キャッシュは同期・設定書き出しの対象外です。手動で開く判定表は元ページURL・作成日時を含めchrome.storage.sessionに一時保存します。
@@ -16,7 +16,7 @@ Chrome同期の失敗した書き込みの再試行と、他の端末で変更�
 
 [5] ホスト権限が必要な理由
 Yahoo! JAPAN の各ドメイン（news / www / sports / baseball / soccer / keiba）：記事一覧から見出しを抽出し、条件に合う記事カードを非表示・ハイライトするため、および本文追加判定を有効にした場合に記事ページを取得して本文冒頭を読むために必要です。
-api.typesafe.ai／api.openai.com／api.cloudflare.com／api.subq.ai（オプションのホスト権限）：利用者が接続先として Jev、OpenAI Decisions、Cloudflare Clef または SubQ Snap を選び、設定画面の「この接続先への通信を許可」で Chrome の確認画面から許可した場合に限り、記事の見出し（追加判定時は本文冒頭も）と判定条件を送って判定結果を受け取るために使用します。インストール時には要求しません。
+api.typesafe.ai／api.openai.com／api.cloudflare.com／api.subq.ai／generativelanguage.googleapis.com（オプションのホスト権限）：利用者が接続先として Jev、OpenAI Decisions、Cloudflare Clef、SubQ Snap または Gemini Decisions を選び、設定画面の「この接続先への通信を許可」で Chrome の確認画面から許可した場合に限り、記事の見出し（追加判定時は本文冒頭も）と判定条件を送って判定結果を受け取るために使用します。インストール時には要求しません。
 
 [6] データ使用 / Data usage — チェックボックス
 チェックする項目 / Check:

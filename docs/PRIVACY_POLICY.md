@@ -1,6 +1,6 @@
 # Y!News Filter Plus プライバシーポリシー
 
-最終更新日：2026年12月3日
+最終更新日：2026年12月18日
 
 Y!News Filter Plus（以下「本拡張機能」）は、Google Chrome 用の拡張機能であり、Yahoo!ニュースの記事を利用者が指定した条件に応じてハイライト・非表示にします。本拡張機能は Yahoo! JAPAN とは無関係な非公式のソフトウェアです。本ポリシーは、本拡張機能が扱うデータの内容と取り扱いについて説明します。
 
@@ -41,6 +41,9 @@ APIキーは各接続先への認証にのみ使用し、端末内の拡張機�
 - Cloudflare Clef：`api.cloudflare.com` の設定したアカウントのWorkers AI。
 - OpenAI Decisions：`api.openai.com`。
 - SubQ Snap（Subquadratic）：`api.subq.ai`。利用者が接続先を選び、通信を許可した場合のみ使用します。
+- Gemini Decisions（Google）：`generativelanguage.googleapis.com`。利用者が接続先を選び、通信を許可した場合のみ使用します。
+
+Geminiの無料枠では、送信内容がGoogleのサービス改善に利用される場合があります。料金区分による取り扱いの違いは[Googleの利用規約](https://aistudio.google.com/docs/terms)をご確認ください。
 
 Jevを含むすべてのAI接続先はオプションのホスト権限です。設定画面の「この接続先への通信を許可」でChromeの許可を与えてから利用します。
 
@@ -62,7 +65,7 @@ AI判定は選択中の1つの接続先にのみ送信します。別サービ�
 | `alarms` | Chrome 同期の再試行と定期確認のため |
 | `clipboardWrite` | 判定詳細を TSV 形式でクリップボードへコピーするため |
 | ホスト権限（Yahoo! JAPAN の上記ドメイン） | 記事一覧の抽出・非表示・ハイライト、および本文追加判定時の記事ページ取得のため |
-| AI接続先のオプションのホスト権限（Jev／OpenAI／Cloudflare／SubQ） | 選択したAI接続先への判定要求のため、ユーザー操作時に個別に許可を求めます。4接続先ともインストール時には要求しません |
+| AI接続先のオプションのホスト権限（Jev／OpenAI／Cloudflare／SubQ／Gemini） | 選択したAI接続先への判定要求のため、ユーザー操作時に個別に許可を求めます。5接続先ともインストール時には要求しません |
 
 ## 本ポリシーの変更
 
